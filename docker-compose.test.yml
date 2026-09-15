@@ -1,0 +1,24 @@
+# ════════════════════════════════════════════════════════════════
+#  TESTE — banco isolado, em memória (tmpfs). Some ao derrubar.
+#    docker compose -f docker-compose.test.yml up -d
+#    cd apps/api && npm test
+# ════════════════════════════════════════════════════════════════
+name: ratinset-test
+
+services:
+  postgres-test:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ratinset
+      POSTGRES_PASSWORD: ratinset_test
+      POSTGRES_DB: ratinset_test
+    ports:
+      - "127.0.0.1:5433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data     # em RAM: rápido e sem sobra entre rodadas
+    command: ["postgres", "-c", "fsync=off", "-c", "full_page_writes=off", "-c", "synchronous_commit=off"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ratinset -d ratinset_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

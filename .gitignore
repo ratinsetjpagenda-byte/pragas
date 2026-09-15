@@ -1,0 +1,29 @@
+# dependências e builds
+node_modules/
+dist/
+build/
+.vite/
+coverage/
+
+# ambientes: só os .example vão para o repositório
+.env
+.env.*
+!.env.example
+!.env.*.example
+apps/api/.env
+apps/api/.env.*
+!apps/api/.env.example
+
+# logs e sistema
+*.log
+logs/
+.DS_Store
+Thumbs.db
+
+# dados locais do docker
+.data/
+
+# editor
+.vscode/*
+!.vscode/extensions.json
+.idea/

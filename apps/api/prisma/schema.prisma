@@ -1,0 +1,714 @@
+// Ratinset — modelo de dados
+// Decisões estruturais:
+//  - Multi-tenant desde o início (PaaS): toda tabela de negócio carrega tenantId.
+//  - Dinheiro sempre em CENTAVOS (Int). Float em dinheiro gera divergência de centavo.
+//  - Nada é apagado de verdade: registros de negócio usam deletedAt (soft delete).
+//  - NFS-e ficou fora do escopo (o levantamento mostrou zero notas emitidas no Benu).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────── TENANT E ACESSO
+
+model Tenant {
+  id        String   @id @default(cuid())
+  nome      String
+  slug      String   @unique
+  cnpj      String?
+  ativo     Boolean  @default(true)
+  criadoEm  DateTime @default(now())
+
+  usuarios     Usuario[]
+  clientes     Cliente[]
+  rotas        Rota[]
+  tiposServico TipoServico[]
+  pragas       Praga[]
+  produtos     Produto[]
+  lotes        Lote[]
+  equipamentos Equipamento[]
+  centros      CentroEstoque[]
+  saldos       EstoqueSaldo[]
+  movimentos   MovimentoEstoque[]
+  pontos       PontoQR[]
+  contratos    Contrato[]
+  ordens       OrdemServico[]
+  parcelas     Parcela[]
+  auditoria    AuditLog[]
+
+  @@map("tenants")
+}
+
+enum Papel {
+  ADMIN
+  OPERADOR
+  RT
+  TECNICO
+}
+
+model Usuario {
+  id           String    @id @default(cuid())
+  tenantId     String
+  nome         String
+  email        String
+  senhaHash    String
+  papel        Papel
+  cargo        String?
+  cpf          String?
+  telefone     String?
+  registroCRQ  String? // CRQ/CREA do responsável técnico
+  comissaoPct  Int       @default(0) // percentual inteiro
+  ativo        Boolean   @default(true)
+  admissao     DateTime?
+  ultimoLogin  DateTime?
+  falhasLogin  Int       @default(0)
+  bloqueadoAte DateTime?
+  criadoEm     DateTime  @default(now())
+  atualizadoEm DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  tenant          Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sessoes         Sessao[]
+  osComoTecnico   OrdemServico[]  @relation("OSTecnico")
+  osComoRT        OrdemServico[]  @relation("OSResponsavelTecnico")
+  contratosGeridos Contrato[]     @relation("ContratoGestor")
+  centroVeiculo   CentroEstoque?  @relation("CentroResponsavel")
+  movimentos      MovimentoEstoque[]
+  auditoria       AuditLog[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId, papel])
+  @@map("usuarios")
+}
+
+// Refresh token com rotação. Guardamos só o hash — vazamento do banco não dá sessão a ninguém.
+model Sessao {
+  id          String    @id @default(cuid())
+  usuarioId   String
+  tokenHash   String    @unique
+  expiraEm    DateTime
+  revogadaEm  DateTime?
+  substituiId String? // rotação: aponta para a sessão que substituiu esta
+  ip          String?
+  userAgent   String?
+  criadaEm    DateTime  @default(now())
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+  @@index([expiraEm])
+  @@map("sessoes")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  tenantId  String
+  usuarioId String?
+  acao      String // ex.: "os.concluir"
+  entidade  String // ex.: "OrdemServico"
+  entidadeId String?
+  antes     Json?
+  depois    Json?
+  ip        String?
+  criadoEm  DateTime @default(now())
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  usuario Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, entidade, entidadeId])
+  @@index([tenantId, criadoEm])
+  @@map("audit_logs")
+}
+
+// ─────────────────────────────── CLIENTES
+
+enum TipoPessoa {
+  PF
+  PJ
+}
+
+model Cliente {
+  id            String     @id @default(cuid())
+  tenantId      String
+  numero        String // nº do cliente, ex.: C-0412
+  tipo          TipoPessoa
+  documento     String // CPF ou CNPJ
+  nome          String
+  razaoSocial   String?
+  inscEstadual  String?
+  isentoIE      Boolean    @default(false)
+  comoEncontrou String?
+  prospecto     Boolean    @default(false)
+  ativo         Boolean    @default(true)
+  observacoes   String?
+  criadoEm      DateTime   @default(now())
+  atualizadoEm  DateTime   @updatedAt
+  deletedAt     DateTime?
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  enderecos Endereco[]
+  telefones Telefone[]
+  contatos  Contato[]
+  pontos    PontoQR[]
+  contratos Contrato[]
+  ordens    OrdemServico[]
+  parcelas  Parcela[]
+
+  @@unique([tenantId, documento])
+  @@index([tenantId, nome])
+  @@map("clientes")
+}
+
+model Endereco {
+  id         String    @id @default(cuid())
+  clienteId  String
+  logradouro String
+  numero     String
+  complemento String?
+  bairro     String
+  cidade     String
+  uf         String    @db.VarChar(2)
+  cep        String
+  tipo       String // Restaurante, Condomínio, ESCOLA... (tabela de domínio do Benu)
+  rotaId     String?
+  areaM2     Int?
+  // Coordenadas do local. A leitura de QR só vale se o GPS do celular
+  // estiver dentro do raio (GEOFENCE_METROS) — é isso que prova a ida.
+  lat        Float?
+  lng        Float?
+  coordenadasEm DateTime? // quando e por quem as coordenadas foram definidas fica na auditoria
+  principal  Boolean   @default(false)
+  deletedAt  DateTime?
+
+  cliente Cliente        @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  rota    Rota?          @relation(fields: [rotaId], references: [id], onDelete: SetNull)
+  pontos  PontoQR[]
+  ordens  OrdemServico[]
+
+  @@index([clienteId])
+  @@map("enderecos")
+}
+
+model Telefone {
+  id        String  @id @default(cuid())
+  clienteId String
+  numero    String
+  tipo      String // WhatsApp, Celular, Fixo
+  funcao    String?
+
+  cliente Cliente @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+
+  @@index([clienteId])
+  @@map("telefones")
+}
+
+model Contato {
+  id        String  @id @default(cuid())
+  clienteId String
+  nome      String
+  cargo     String?
+  telefone  String?
+  email     String?
+  paraOS    Boolean @default(false)
+
+  cliente Cliente @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+
+  @@index([clienteId])
+  @@map("contatos")
+}
+
+// ─────────────────────────────── CATÁLOGOS
+
+model Rota {
+  id       String  @id @default(cuid())
+  tenantId String
+  nome     String
+  bairros  String?
+  ativa    Boolean @default(true)
+
+  tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  enderecos  Endereco[]
+  ordens     OrdemServico[]
+
+  @@unique([tenantId, nome])
+  @@map("rotas")
+}
+
+model TipoServico {
+  id          String  @id @default(cuid())
+  tenantId    String
+  nome        String
+  ramo        String
+  duracaoMin  Int     @default(60)
+  garantiaMes Int     @default(6)
+  valorBase   Int     @default(0) // centavos
+  exigeQR     Boolean @default(false) // serviço com pontos fixos instalados no cliente
+  ativo       Boolean @default(true)
+
+  tenant Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  ordens OrdemServico[]
+  itensPlano PlanoAcaoItem[]
+
+  @@unique([tenantId, nome])
+  @@map("tipos_servico")
+}
+
+model Praga {
+  id       String @id @default(cuid())
+  tenantId String
+  nome     String
+
+  tenant Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  ordens OSPraga[]
+
+  @@unique([tenantId, nome])
+  @@map("pragas")
+}
+
+model Produto {
+  id            String  @id @default(cuid())
+  tenantId      String
+  nome          String
+  principioAtivo String? @map("principio_ativo")
+  fabricante    String?
+  grupoQuimico  String?
+  registroMS    String?
+  dosePadrao    String?
+  diluentePadrao String?
+  unidade       String  @default("L")
+  estoqueMinimo Int     @default(0) // em unidade * 100 (duas casas)
+  // Produto controlado: ao aplicar na OS o técnico precisa escanear o QR do lote no local.
+  exigeQR       Boolean @default(false)
+  ativo         Boolean @default(true)
+
+  tenant     Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lotes      Lote[]
+  saldos     EstoqueSaldo[]
+  movimentos MovimentoEstoque[]
+  aplicacoes OSProduto[]
+
+  @@unique([tenantId, nome])
+  @@map("produtos")
+}
+
+model Lote {
+  id         String    @id @default(cuid())
+  tenantId   String
+  produtoId  String
+  codigo     String
+  codigoQR   String? // conteúdo do QR da etiqueta do lote, ex.: RAT-LT-CL2609A
+  fabricacao DateTime?
+  validade   DateTime?
+  notaFiscal String? // NF de COMPRA do produto (nada a ver com NFS-e de serviço)
+  criadoEm   DateTime  @default(now())
+
+  tenant     Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  produto    Produto            @relation(fields: [produtoId], references: [id], onDelete: Cascade)
+  saldos     EstoqueSaldo[]
+  movimentos MovimentoEstoque[]
+  aplicacoes OSProduto[]
+
+  @@unique([tenantId, produtoId, codigo])
+  @@unique([tenantId, codigoQR])
+  @@index([tenantId, validade])
+  @@map("lotes")
+}
+
+model Equipamento {
+  id          String    @id @default(cuid())
+  tenantId    String
+  nome        String
+  tipo        String?
+  patrimonio  String?
+  ultimaManut DateTime?
+  proximaManut DateTime?
+  status      String    @default("Em uso")
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  aplicacoes OSProduto[]
+
+  @@map("equipamentos")
+}
+
+// ─────────────────────────────── ESTOQUE
+
+enum TipoCentro {
+  DEPOSITO
+  VEICULO
+}
+
+model CentroEstoque {
+  id         String     @id @default(cuid())
+  tenantId   String
+  nome       String
+  tipo       TipoCentro
+  // Centro do tipo VEICULO pertence a um técnico. 1:1 — o carro é dele.
+  responsavelId String? @unique
+  ativo      Boolean    @default(true)
+
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  responsavel Usuario? @relation("CentroResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
+
+  saldos       EstoqueSaldo[]
+  movimentosDe MovimentoEstoque[] @relation("MovOrigem")
+  movimentosPara MovimentoEstoque[] @relation("MovDestino")
+
+  @@unique([tenantId, nome])
+  @@map("centros_estoque")
+}
+
+// Saldo por produto × lote × centro. Quantidade em centésimos da unidade
+// (ex.: 1,5 L = 150) para não usar float.
+model EstoqueSaldo {
+  id        String @id @default(cuid())
+  tenantId  String
+  centroId  String
+  produtoId String
+  loteId    String?
+  quantidade Int   @default(0)
+  atualizadoEm DateTime @updatedAt
+
+  tenant  Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  centro  CentroEstoque @relation(fields: [centroId], references: [id], onDelete: Cascade)
+  produto Produto       @relation(fields: [produtoId], references: [id], onDelete: Cascade)
+  lote    Lote?         @relation(fields: [loteId], references: [id], onDelete: SetNull)
+
+  @@unique([centroId, produtoId, loteId])
+  @@index([tenantId, produtoId])
+  @@map("estoque_saldos")
+}
+
+enum TipoMovimento {
+  ENTRADA
+  TRANSFERENCIA
+  CONSUMO
+  DESCARTE
+  AJUSTE
+}
+
+model MovimentoEstoque {
+  id         String        @id @default(cuid())
+  tenantId   String
+  tipo       TipoMovimento
+  produtoId  String
+  loteId     String?
+  quantidade Int // centésimos da unidade
+  origemId   String?
+  destinoId  String?
+  documento  String? // NF de compra, nº do ajuste
+  ordemId    String? // consumo vinculado à OS
+  usuarioId  String?
+  observacao String?
+  criadoEm   DateTime      @default(now())
+
+  tenant  Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  produto Produto        @relation(fields: [produtoId], references: [id], onDelete: NoAction)
+  lote    Lote?          @relation(fields: [loteId], references: [id], onDelete: SetNull)
+  origem  CentroEstoque? @relation("MovOrigem", fields: [origemId], references: [id], onDelete: SetNull)
+  destino CentroEstoque? @relation("MovDestino", fields: [destinoId], references: [id], onDelete: SetNull)
+  ordem   OrdemServico?  @relation(fields: [ordemId], references: [id], onDelete: SetNull)
+  usuario Usuario?       @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, criadoEm])
+  @@index([tenantId, produtoId, loteId])
+  @@map("movimentos_estoque")
+}
+
+// ─────────────────────────────── PONTOS COM QR
+
+model PontoQR {
+  id         String    @id @default(cuid())
+  tenantId   String
+  clienteId  String
+  enderecoId String
+  codigoQR   String // conteúdo da etiqueta, ex.: RAT-PT-0001
+  codigo     String // identificação humana, ex.: PPI-01
+  tipo       String // PPI, estação de monitoramento, armadilha luminosa...
+  local      String
+  instaladoEm DateTime @default(now())
+  ativo      Boolean   @default(true)
+  deletedAt  DateTime?
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  cliente  Cliente   @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  endereco Endereco  @relation(fields: [enderecoId], references: [id], onDelete: Cascade)
+  leituras OSLeitura[]
+
+  @@unique([tenantId, codigoQR])
+  @@index([enderecoId, ativo])
+  @@map("pontos_qr")
+}
+
+// ─────────────────────────────── CONTRATOS
+
+enum TipoFaturamento {
+  POR_CONTRATO
+  POR_SERVICO
+}
+
+model Contrato {
+  id            String          @id @default(cuid())
+  tenantId      String
+  numero        String
+  clienteId     String
+  gestorId      String?
+  dataVenda     DateTime
+  inicio        DateTime
+  fim           DateTime
+  renovacao     String?
+  faturamento   TipoFaturamento
+  valorMensal   Int // centavos
+  situacao      String          @default("Ativo")
+  assinado      Boolean         @default(false)
+  docPendente   Boolean         @default(false)
+  criadoEm      DateTime        @default(now())
+  atualizadoEm  DateTime        @updatedAt
+  deletedAt     DateTime?
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  cliente Cliente  @relation(fields: [clienteId], references: [id], onDelete: NoAction)
+  gestor  Usuario? @relation("ContratoGestor", fields: [gestorId], references: [id], onDelete: SetNull)
+
+  plano  PlanoAcaoItem[]
+  ordens OrdemServico[]
+  parcelas Parcela[]
+
+  @@unique([tenantId, numero])
+  @@index([tenantId, situacao])
+  @@map("contratos")
+}
+
+// O Plano de Ação é o que gera os agendamentos recorrentes do contrato.
+model PlanoAcaoItem {
+  id            String @id @default(cuid())
+  contratoId    String
+  tipoServicoId String
+  frequencia    String // Mensal, Bimestral, Trimestral, Semestral, Anual
+  diaDoMes      Int    @default(10)
+  enderecos     String?
+  previstas     Int    @default(0)
+  executadas    Int    @default(0)
+
+  contrato    Contrato    @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+  tipoServico TipoServico @relation(fields: [tipoServicoId], references: [id], onDelete: NoAction)
+
+  @@index([contratoId])
+  @@map("plano_acao_itens")
+}
+
+// ─────────────────────────────── ORDEM DE SERVIÇO
+
+enum TipoAgenda {
+  SERVICO
+  VISITA
+  ATIVIDADE_LIVRE
+  RESERVA
+}
+
+enum StatusOS {
+  AGENDADO
+  EM_ANDAMENTO
+  CONCLUIDO
+  NAO_EXECUTADO
+  CANCELADO
+}
+
+enum Execucao {
+  PENDENTE
+  EXECUTADO
+  NAO_EXECUTADO
+}
+
+enum Confirmacao {
+  NAO_CONFIRMADO
+  CONFIRMADO_MANUAL
+  CONFIRMADO_EMAIL
+}
+
+model OrdemServico {
+  id            String      @id @default(cuid())
+  tenantId      String
+  numero        Int // sequencial por tenant, o "#12345" que o cliente enxerga
+  tipoAgenda    TipoAgenda  @default(SERVICO)
+
+  clienteId     String
+  enderecoId    String
+  contratoId    String?
+  tipoServicoId String
+  rotaId        String?
+
+  tecnicoId     String
+  responsavelTecnicoId String?
+
+  dataAgendada  DateTime // data + hora do agendamento
+  duracaoMin    Int      @default(60)
+  garantiaMeses Int      @default(6)
+
+  status        StatusOS    @default(AGENDADO)
+  execucao      Execucao    @default(PENDENTE)
+  confirmacao   Confirmacao @default(NAO_CONFIRMADO)
+  motivoNaoExecucao String?
+
+  checkinEm     DateTime?
+  checkinLat    Float?
+  checkinLng    Float?
+  checkoutEm    DateTime?
+
+  valor         Int      @default(0) // centavos
+  formaPagamento String  @default("PIX")
+  parcelasQtd   Int      @default(1)
+
+  observacoes   String?
+  verificacoes  String?
+  assinaturaNome String?
+  assinaturaEm  DateTime?
+  npsNota       Int?
+  npsComentario String?
+
+  criadoEm      DateTime  @default(now())
+  atualizadoEm  DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  cliente     Cliente      @relation(fields: [clienteId], references: [id], onDelete: NoAction)
+  endereco    Endereco     @relation(fields: [enderecoId], references: [id], onDelete: NoAction)
+  contrato    Contrato?    @relation(fields: [contratoId], references: [id], onDelete: SetNull)
+  tipoServico TipoServico  @relation(fields: [tipoServicoId], references: [id], onDelete: NoAction)
+  rota        Rota?        @relation(fields: [rotaId], references: [id], onDelete: SetNull)
+  tecnico     Usuario      @relation("OSTecnico", fields: [tecnicoId], references: [id], onDelete: NoAction)
+  responsavelTecnico Usuario? @relation("OSResponsavelTecnico", fields: [responsavelTecnicoId], references: [id], onDelete: SetNull)
+
+  pragas     OSPraga[]
+  produtos   OSProduto[]
+  leituras   OSLeitura[]
+  fotos      OSFoto[]
+  parcelas   Parcela[]
+  movimentos MovimentoEstoque[]
+
+  @@unique([tenantId, numero])
+  @@index([tenantId, dataAgendada])
+  @@index([tenantId, tecnicoId, dataAgendada])
+  @@index([tenantId, clienteId])
+  @@index([tenantId, status])
+  @@map("ordens_servico")
+}
+
+model OSPraga {
+  ordemId String
+  pragaId String
+
+  ordem OrdemServico @relation(fields: [ordemId], references: [id], onDelete: Cascade)
+  praga Praga        @relation(fields: [pragaId], references: [id], onDelete: Cascade)
+
+  @@id([ordemId, pragaId])
+  @@map("os_pragas")
+}
+
+// Produto aplicado. O lote é obrigatório — é o que sustenta o laudo em fiscalização.
+model OSProduto {
+  id            String  @id @default(cuid())
+  ordemId       String
+  produtoId     String
+  loteId        String
+  quantidade    Int // centésimos da unidade
+  dose          String?
+  diluente      String?
+  equipamentoId String?
+  // Preenchidos quando o produto exige QR: prova de que o lote foi manuseado no local.
+  qrLidoEm      DateTime?
+  qrLat         Float?
+  qrLng         Float?
+  qrDistanciaM  Int? // distância do endereço no momento da leitura
+  // Código digitado (etiqueta danificada) em vez de lido pela câmera: prova mais fraca,
+  // o escritório precisa enxergar a diferença.
+  qrManual      Boolean  @default(false)
+  criadoEm      DateTime @default(now())
+
+  ordem       OrdemServico @relation(fields: [ordemId], references: [id], onDelete: Cascade)
+  produto     Produto      @relation(fields: [produtoId], references: [id], onDelete: NoAction)
+  lote        Lote         @relation(fields: [loteId], references: [id], onDelete: NoAction)
+  equipamento Equipamento? @relation(fields: [equipamentoId], references: [id], onDelete: SetNull)
+
+  @@index([ordemId])
+  @@map("os_produtos")
+}
+
+// Leitura do QR de um ponto. Só existe se o técnico escaneou no local.
+model OSLeitura {
+  id        String   @id @default(cuid())
+  ordemId   String
+  pontoId   String
+  lidoEm    DateTime @default(now())
+  lat       Float?
+  lng       Float?
+  distanciaM Int?
+  manual    Boolean  @default(false) // código digitado em vez de escaneado
+  condicao  String // Intacta, Consumo parcial, Consumo total, Violada, Ausente
+  acao      String // Nenhuma, Reposição de isca, Substituição...
+  observacao String?
+
+  ordem OrdemServico @relation(fields: [ordemId], references: [id], onDelete: Cascade)
+  ponto PontoQR      @relation(fields: [pontoId], references: [id], onDelete: NoAction)
+
+  @@unique([ordemId, pontoId])
+  @@index([pontoId])
+  @@map("os_leituras")
+}
+
+model OSFoto {
+  id       String   @id @default(cuid())
+  ordemId  String
+  chave    String // caminho no storage
+  legenda  String?
+  lat      Float?
+  lng      Float?
+  criadoEm DateTime @default(now())
+
+  ordem OrdemServico @relation(fields: [ordemId], references: [id], onDelete: Cascade)
+
+  @@index([ordemId])
+  @@map("os_fotos")
+}
+
+// ─────────────────────────────── FINANCEIRO
+
+enum EstadoParcela {
+  A_VENCER
+  PAGO
+  EM_ATRASO
+  CANCELADO
+  PREJUIZO
+  SEM_FATURAMENTO
+}
+
+model Parcela {
+  id          String        @id @default(cuid())
+  tenantId    String
+  ordemId     String?
+  contratoId  String?
+  clienteId   String
+  numero      String        @default("1/1")
+  vencimento  DateTime
+  valor       Int // centavos
+  forma       String        @default("PIX")
+  estado      EstadoParcela @default(A_VENCER)
+  pagoEm      DateTime?
+  asaasId     String? // id da cobrança no Asaas
+  criadoEm    DateTime      @default(now())
+  atualizadoEm DateTime     @updatedAt
+
+  tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  ordem    OrdemServico? @relation(fields: [ordemId], references: [id], onDelete: SetNull)
+  contrato Contrato?     @relation(fields: [contratoId], references: [id], onDelete: SetNull)
+  cliente  Cliente       @relation(fields: [clienteId], references: [id], onDelete: NoAction)
+
+  @@index([tenantId, estado])
+  @@index([tenantId, vencimento])
+  @@index([asaasId])
+  @@map("parcelas")
+}

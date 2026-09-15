@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+/* Identidade Ratinset — a mesma paleta validada no protótipo: amarelo, preto e branco. */
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --color-brand-50: #fffbea;
+  --color-brand-100: #fff3c4;
+  --color-brand-300: #fadb5f;
+  --color-brand-400: #f7c948;
+  --color-brand-500: #ffc400;
+  --color-brand-600: #e0a800;
+  --color-brand-700: #b88700;
+  --color-brand-900: #7a5a00;
+
+  --color-ink-50: #f7f7f8;
+  --color-ink-100: #efeff1;
+  --color-ink-200: #e2e2e6;
+  --color-ink-300: #c7c7ce;
+  --color-ink-400: #9a9aa4;
+  --color-ink-500: #6e6e78;
+  --color-ink-600: #4a4a53;
+  --color-ink-700: #2f2f36;
+  --color-ink-800: #1a1a1f;
+  --color-ink-900: #0d0d10;
+
+  --shadow-card: 0 1px 2px rgba(13, 13, 16, 0.04), 0 8px 24px -12px rgba(13, 13, 16, 0.12);
+  --shadow-pop: 0 24px 64px -24px rgba(13, 13, 16, 0.45);
+}
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body {
+    @apply bg-ink-50 text-ink-800 antialiased;
+    font-feature-settings: "cv11";
+  }
+  h1, h2, h3 { text-wrap: balance; }
+  :focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
+}
+
+@layer components {
+  .fld {
+    @apply w-full rounded-xl border-[1.5px] border-ink-200 bg-white px-3 py-2.5 text-sm
+      transition focus:border-ink-900 focus:outline-none focus:ring-4 focus:ring-brand-500/30
+      disabled:bg-ink-50 disabled:text-ink-400;
+  }
+  .lbl { @apply mb-1 block text-xs font-bold text-ink-600; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .btn { @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-bold transition active:scale-[.98] disabled:pointer-events-none disabled:opacity-50; }
+  .btn-pri { @apply bg-brand-500 text-ink-900 hover:bg-brand-400; }
+  .btn-dark { @apply bg-ink-900 text-white hover:bg-ink-700; }
+  .btn-gh { @apply border-[1.5px] border-ink-200 bg-white text-ink-700 hover:border-ink-900; }
+  .btn-sm { @apply px-3 py-1.5 text-xs; }
+  .btn-md { @apply px-4 py-2.5 text-sm; }
+  .btn-lg { @apply px-5 py-3 text-base; }
+
+  .card { @apply rounded-2xl border border-ink-200 bg-white shadow-card; }
+
+  .tb { @apply w-full border-collapse text-sm; }
+  .tb th { @apply whitespace-nowrap bg-ink-50 px-3.5 py-3 text-left text-[11px] font-extrabold uppercase tracking-wider text-ink-500; }
+  .tb td { @apply border-t border-ink-100 px-3.5 py-3 align-middle; }
+  .tb tbody tr:hover { @apply bg-brand-50/60; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
