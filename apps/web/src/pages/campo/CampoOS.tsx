@@ -23,9 +23,9 @@ export default function CampoOS() {
   const toast = useToast();
 
   const [gps, setGps] = useState(false);
-  const [scanner, setScanner] = useState<null | { titulo: string; aoLer: (c: string) => void }>(null);
+  const [scanner, setScanner] = useState<null | { titulo: string; aoLer: (c: string, manual: boolean) => void }>(null);
   const [produtoAberto, setProdutoAberto] = useState(false);
-  const [leitura, setLeitura] = useState<{ ponto?: PontoQR; codigo: string } | null>(null);
+  const [leitura, setLeitura] = useState<{ ponto?: PontoQR; codigo: string; manual: boolean } | null>(null);
   const [fechar, setFechar] = useState(false);
   const [naoExec, setNaoExec] = useState(false);
 
@@ -128,7 +128,7 @@ export default function CampoOS() {
                   <h2 className="text-[11px] font-extrabold uppercase tracking-[.14em] text-ink-900">Pontos com QR</h2>
                   <span className="num text-sm font-extrabold">{o.leituras.length}/{o.pontosDoLocal.length}</span>
                 </div>
-                <button onClick={() => setScanner({ titulo: 'Ponto de monitoramento', aoLer: (c) => setLeitura({ codigo: c, ponto: o.pontosDoLocal.find((p) => p.codigoQR === c) }) })}
+                <button onClick={() => setScanner({ titulo: 'Ponto de monitoramento', aoLer: (c, manual) => setLeitura({ codigo: c, manual, ponto: o.pontosDoLocal.find((p) => p.codigoQR === c) }) })}
                   className="btn btn-dark btn-md mb-3 w-full">📷 Escanear ponto</button>
                 <ul className="space-y-1.5">
                   {o.pontosDoLocal.map((pt) => {
@@ -168,7 +168,7 @@ export default function CampoOS() {
 
       {scanner && (
         <Suspense fallback={<div className="fixed inset-0 z-[70] grid place-items-center bg-ink-900 text-sm text-ink-300">Abrindo câmera…</div>}>
-          <QrLeitor titulo={scanner.titulo} aoFechar={() => setScanner(null)} aoLer={(c) => { const entregar = scanner.aoLer; setScanner(null); entregar(c); }} />
+          <QrLeitor titulo={scanner.titulo} aoFechar={() => setScanner(null)} aoLer={(c, manual) => { const entregar = scanner.aoLer; setScanner(null); entregar(c, manual); }} />
         </Suspense>
       )}
 
@@ -184,7 +184,7 @@ export default function CampoOS() {
 
       {leitura && (
         <RegistrarPonto leitura={leitura} enviando={acao.isPending || gps} aoFechar={() => setLeitura(null)}
-          aoSalvar={(corpo) => acao.mutate({ caminho: '/leituras', corpo: { codigoQR: leitura.codigo, ...corpo }, comGps: true }, {
+          aoSalvar={(corpo) => acao.mutate({ caminho: '/leituras', corpo: { codigoQR: leitura.codigo, manual: leitura.manual, ...corpo }, comGps: true }, {
             onSuccess: () => { setLeitura(null); toast('Ponto registrado'); },
           })} />
       )}
@@ -215,12 +215,13 @@ function Assinatura({ atual, sugestao, aoSalvar, carregando }: { atual?: string 
 
 function LancarProduto({ produtos, veiculo, ehTecnico, aoFechar, abrirScanner, aoLancar, enviando }: {
   produtos: Produto[]; veiculo?: Veiculo; ehTecnico: boolean; aoFechar: () => void;
-  abrirScanner: (titulo: string, aoLer: (c: string) => void) => void;
+  abrirScanner: (titulo: string, aoLer: (c: string, manual: boolean) => void) => void;
   aoLancar: (corpo: Record<string, unknown>) => void; enviando: boolean;
 }) {
   const [produtoId, setProdutoId] = useState('');
   const [loteId, setLoteId] = useState('');
   const [codigoQR, setCodigoQR] = useState('');
+  const [qrManual, setQrManual] = useState(false);
   const [quantidade, setQuantidade] = useState('');
   const p = produtos.find((x) => x.id === produtoId);
   const saldoDe = (loteIdX: string) => veiculo?.itens.find((i) => i.loteId === loteIdX)?.quantidade;
@@ -235,7 +236,7 @@ function LancarProduto({ produtos, veiculo, ehTecnico, aoFechar, abrirScanner, a
   return (
     <Modal aberto aoFechar={aoFechar} grupo="Aplicação" titulo="Lançar produto" largura="max-w-md"
       rodape={<button disabled={!pronto || enviando} className="btn btn-pri btn-lg w-full"
-        onClick={() => aoLancar({ quantidade: centesimos, ...(p?.exigeQR ? { codigoQR } : { loteId }) })}>
+        onClick={() => aoLancar({ quantidade: centesimos, ...(p?.exigeQR ? { codigoQR, manual: qrManual } : { loteId }) })}>
         {enviando ? 'Enviando…' : 'Lançar produto'}
       </button>}>
       <div className="space-y-4">
@@ -254,12 +255,12 @@ function LancarProduto({ produtos, veiculo, ehTecnico, aoFechar, abrirScanner, a
             <p className="mb-3 text-xs text-ink-600">Escaneie o QR da etiqueta do frasco, aqui no local. É a prova de que o lote foi usado neste cliente.</p>
             {codigoQR ? (
               <div className="rounded-lg bg-ink-50 p-2.5 text-sm">
-                ✓ <span className="font-mono">{codigoQR}</span>
+                ✓ <span className="font-mono">{codigoQR}</span>{qrManual && <span className="ml-1.5 rounded bg-brand-500 px-1 text-[10px] font-bold text-ink-900">digitado</span>}
                 {loteQR ? <span className="block text-xs text-ink-500">Lote {loteQR.codigo}{saldoDe(loteQR.id) !== undefined ? ` · saldo ${qtd(saldoDe(loteQR.id))} ${p.unidade}` : ''}</span>
                   : <span className="block text-xs text-brand-700">Código não corresponde a um lote deste produto — a API vai recusar.</span>}
               </div>
             ) : (
-              <button onClick={() => abrirScanner(`Lote de ${p.nome}`, (c) => setCodigoQR(c))} className="btn btn-dark btn-md w-full">📷 Escanear QR do lote</button>
+              <button onClick={() => abrirScanner(`Lote de ${p.nome}`, (c, manual) => { setCodigoQR(c); setQrManual(manual); })} className="btn btn-dark btn-md w-full">📷 Escanear QR do lote</button>
             )}
           </div>
         ) : p && (
@@ -287,7 +288,7 @@ function LancarProduto({ produtos, veiculo, ehTecnico, aoFechar, abrirScanner, a
 }
 
 function RegistrarPonto({ leitura, aoFechar, aoSalvar, enviando }: {
-  leitura: { ponto?: PontoQR; codigo: string }; aoFechar: () => void;
+  leitura: { ponto?: PontoQR; codigo: string; manual: boolean }; aoFechar: () => void;
   aoSalvar: (c: Record<string, unknown>) => void; enviando: boolean;
 }) {
   const [condicao, setCondicao] = useState('Intacta');

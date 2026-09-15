@@ -8,7 +8,7 @@ import { Cabecalho, CaixaErro, Carregando, Chip, Vazio } from '../components/ui'
 interface Presenca {
   numero: number; dataAgendada: string; checkinEm: string; checkoutEm?: string | null;
   cliente: { nome: string }; tecnico: { nome: string };
-  atrasoMin: number; emCampoMin: number | null; leiturasQR: number; maiorDistanciaM: number | null;
+  atrasoMin: number; emCampoMin: number | null; leiturasQR: number; leiturasDigitadas: number; maiorDistanciaM: number | null; semCoordenadas: boolean;
 }
 interface Garantia { id: string; numero: number; venceEm: string; diasRestantes: number; garantiaMeses: number; cliente: { id: string; nome: string }; tipoServico: { nome: string } }
 interface UsoLote {
@@ -54,7 +54,7 @@ export default function Relatorios() {
                   <p className="border-b border-ink-100 bg-ink-50 px-4 py-2.5 text-xs text-ink-500">Horário agendado × check-in real, e a que distância do endereço o técnico estava nas leituras de QR. É o relatório que comprova a ida.</p>
                   <div className="overflow-x-auto">
                     <table className="tb">
-                      <thead><tr><th>OS</th><th>Cliente</th><th>Técnico</th><th>Agendado</th><th>Check-in</th><th>Pontualidade</th><th>Em campo</th><th>Leituras QR</th><th>Maior distância</th></tr></thead>
+                      <thead><tr><th>OS</th><th>Cliente</th><th>Técnico</th><th>Agendado</th><th>Check-in</th><th>Pontualidade</th><th>Em campo</th><th>Leituras QR</th><th>Digitadas</th><th>Maior distância</th></tr></thead>
                       <tbody>{presenca.data.map((p) => (
                         <tr key={p.numero}>
                           <td className="font-mono text-xs">#{p.numero}</td>
@@ -65,7 +65,8 @@ export default function Relatorios() {
                           <td>{p.atrasoMin <= 10 ? <Chip ativo>no horário</Chip> : <Chip>{p.atrasoMin} min atraso</Chip>}</td>
                           <td className="num text-xs">{p.emCampoMin != null ? `${Math.floor(p.emCampoMin / 60)}h${String(p.emCampoMin % 60).padStart(2, '0')}` : '—'}</td>
                           <td className="num text-center font-bold">{p.leiturasQR}</td>
-                          <td className="num text-xs">{p.maiorDistanciaM != null ? `${p.maiorDistanciaM} m` : '—'}</td>
+                          <td className="num text-center">{p.leiturasDigitadas > 0 ? <Chip>{p.leiturasDigitadas} digitada{p.leiturasDigitadas > 1 ? 's' : ''}</Chip> : <span className="text-ink-300">—</span>}</td>
+                          <td className="num text-xs">{p.semCoordenadas ? <span className="font-semibold text-brand-900">endereço sem localização</span> : p.maiorDistanciaM != null ? `${p.maiorDistanciaM} m` : '—'}</td>
                         </tr>
                       ))}</tbody>
                     </table>

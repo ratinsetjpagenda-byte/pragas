@@ -118,7 +118,7 @@ export default function OrdemDetalhe() {
                           <td className="num font-bold">{qtd(p.quantidade)} {p.produto.unidade}</td>
                           <td className="text-xs">{p.dose ?? '—'}</td>
                           <td className="text-xs">{p.qrLidoEm
-                            ? <span className="font-semibold text-ink-900">✓ QR lido {hora(p.qrLidoEm)}{p.qrDistanciaM != null && <span className="font-normal text-ink-400"> · {p.qrDistanciaM} m</span>}</span>
+                            ? <span className="font-semibold text-ink-900">✓ QR {p.qrManual ? 'digitado' : 'escaneado'} {hora(p.qrLidoEm)}{p.qrDistanciaM != null && <span className="font-normal text-ink-400"> · {p.qrDistanciaM} m</span>}{p.qrManual && <span className="ml-1.5"><Chip>etiqueta danificada</Chip></span>}</span>
                             : p.produto.exigeQR ? <Chip>sem QR</Chip> : <span className="text-ink-400">não exige</span>}</td>
                         </tr>))}
                       </tbody>
@@ -138,7 +138,7 @@ export default function OrdemDetalhe() {
                           <tr key={pt.id}>
                             <td className="font-mono text-xs font-bold">{pt.codigo}<span className="block text-[10px] font-normal text-ink-400">{pt.codigoQR}</span></td>
                             <td className="text-ink-600">{pt.local}</td>
-                            <td className="text-xs">{l ? <span className="font-semibold">✓ {hora(l.lidoEm)}{l.distanciaM != null && <span className="font-normal text-ink-400"> · {l.distanciaM} m</span>}</span> : <Chip>não lido</Chip>}</td>
+                            <td className="text-xs">{l ? <span className="font-semibold">✓ {l.manual ? 'digitado' : 'escaneado'} {hora(l.lidoEm)}{l.distanciaM != null && <span className="font-normal text-ink-400"> · {l.distanciaM} m</span>}</span> : <Chip>não lido</Chip>}</td>
                             <td>{l ? <Chip ativo={l.condicao === 'Intacta'}>{l.condicao}</Chip> : '—'}</td>
                             <td className="text-xs text-ink-600">{l?.acao ?? '—'}</td>
                           </tr>

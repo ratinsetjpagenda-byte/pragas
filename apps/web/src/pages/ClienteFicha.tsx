@@ -27,6 +27,7 @@ export default function ClienteFicha() {
   const [aba, setAba] = useState<Aba>('cadastro');
   const [agendar, setAgendar] = useState(false);
   const [novoPonto, setNovoPonto] = useState(false);
+  const [localizar, setLocalizar] = useState<Endereco | null>(null);
   const q = useQuery({ queryKey: ['cliente', id], queryFn: () => api<Ficha>(`/clientes/${id}`) });
 
   if (q.isLoading) return <Carregando />;
@@ -83,8 +84,10 @@ export default function ClienteFicha() {
                   <div key={e.id} className={`rounded-xl border p-4 ${e.principal ? 'border-brand-500 ring-1 ring-brand-500' : 'border-ink-200'}`}>
                     <div className="font-bold text-ink-900">{e.logradouro}, {e.numero}{e.complemento ? ` — ${e.complemento}` : ''}</div>
                     <div className="text-sm text-ink-500">{e.bairro} · {e.cidade}/{e.uf} · CEP {e.cep}</div>
-                    <div className="mt-2 flex flex-wrap gap-1.5"><Chip ativo>{e.tipo}</Chip>{e.rota && <Chip>{e.rota.nome}</Chip>}{e.areaM2 && <Chip>{e.areaM2} m²</Chip>}
-                      {e.lat ? <Chip>GPS cadastrado</Chip> : <span className="rounded-md bg-brand-50 px-2 py-0.5 text-[10px] font-bold text-brand-900 ring-1 ring-brand-300">sem coordenadas</span>}</div>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5"><Chip ativo>{e.tipo}</Chip>{e.rota && <Chip>{e.rota.nome}</Chip>}{e.areaM2 && <Chip>{e.areaM2} m²</Chip>}
+                      {e.lat ? <Chip>localização definida</Chip> : <span className="rounded-md bg-brand-50 px-2 py-0.5 text-[10px] font-bold text-brand-900 ring-1 ring-brand-300">sem localização</span>}
+                      <button onClick={() => setLocalizar(e)} className="btn btn-gh btn-sm ml-auto">📍 {e.lat ? 'Alterar localização' : 'Definir localização'}</button></div>
+                    {!e.lat && <p className="mt-2 text-xs text-brand-900">Sem a localização, o sistema não consegue conferir se o técnico esteve neste endereço.</p>}
                   </div>
                 ))}</div>
               </Secao>
@@ -149,6 +152,7 @@ export default function ClienteFicha() {
 
       {agendar && <AgendarModal aberto inicial={{ clienteId: c.id }} aoFechar={() => setAgendar(false)} />}
       {novoPonto && <NovoPonto clienteId={c.id} enderecos={c.enderecos} aoFechar={() => setNovoPonto(false)} />}
+      {localizar && <DefinirLocalizacao clienteId={c.id} endereco={localizar} aoFechar={() => setLocalizar(null)} />}
     </>
   );
 }
@@ -175,6 +179,62 @@ function NovoPonto({ clienteId, enderecos, aoFechar }: { clienteId: string; ende
         <p className="text-xs text-ink-400">O conteúdo do QR é gerado automaticamente. A impressão das etiquetas é o próximo passo (ainda não implementado).</p>
         {salvar.error && <CaixaErro erro={salvar.error} />}
       </div>
+    </Modal>
+  );
+}
+
+/**
+ * Extrai latitude e longitude do que a pessoa colar: "-7.15, -34.87" ou um link do Google Maps
+ * (formatos @lat,lng · ?q=lat,lng · !3dlat!4dlng). No escritório, copiar do Maps é o caminho real.
+ */
+export function lerCoordenadas(texto: string): { lat: number; lng: number } | null {
+  const t = texto.trim();
+  const padroes = [
+    /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
+    /@(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/,
+    /[?&](?:q|query|ll|destination)=(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/,
+    /^(-?\d+(?:[.,]\d+)?)\s*[;\s]\s*(-?\d+(?:[.,]\d+)?)$/,
+    /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/,
+  ];
+  for (const re of padroes) {
+    const m = t.match(re);
+    if (m) {
+      const lat = Number(m[1]!.replace(',', '.'));
+      const lng = Number(m[2]!.replace(',', '.'));
+      if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat, lng };
+    }
+  }
+  return null;
+}
+
+function DefinirLocalizacao({ clienteId, endereco, aoFechar }: { clienteId: string; endereco: Endereco; aoFechar: () => void }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [texto, setTexto] = useState(endereco.lat != null ? `${endereco.lat}, ${endereco.lng}` : '');
+  const coords = lerCoordenadas(texto);
+  const busca = encodeURIComponent(`${endereco.logradouro}, ${endereco.numero}, ${endereco.bairro}, ${endereco.cidade} - ${endereco.uf}`);
+
+  const salvar = useMutation({
+    mutationFn: () => api(`/clientes/${clienteId}/enderecos/${endereco.id}/coordenadas`, { metodo: 'PATCH', corpo: coords }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['cliente', clienteId] }); toast('Localização salva. A presença do técnico passa a ser conferida.'); aoFechar(); },
+  });
+
+  return (
+    <Modal aberto aoFechar={aoFechar} grupo={`${endereco.logradouro}, ${endereco.numero}`} titulo="Localização do endereço" largura="max-w-lg"
+      rodape={<button disabled={!coords || salvar.isPending} onClick={() => salvar.mutate()} className="btn btn-pri btn-lg w-full">Salvar localização</button>}>
+      <ol className="mb-4 space-y-2 text-sm text-ink-700">
+        <li>1. <a href={`https://www.google.com/maps/search/?api=1&query=${busca}`} target="_blank" rel="noreferrer" className="font-semibold underline decoration-brand-500 decoration-2">Abra o endereço no Google Maps</a> e confira se o pino está no local certo.</li>
+        <li>2. Clique com o botão direito sobre o prédio e copie as coordenadas — ou copie o link da barra de endereço.</li>
+        <li>3. Cole abaixo.</li>
+      </ol>
+      <label className="lbl" htmlFor="coord">Coordenadas ou link do Google Maps</label>
+      <input id="coord" className="fld font-mono" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="-7.1500, -34.8750" />
+      {texto && (coords
+        ? <p className="mt-2 text-sm text-ink-700">✓ Latitude <b className="num">{coords.lat}</b>, longitude <b className="num">{coords.lng}</b> ·{' '}
+            <a href={`https://www.google.com/maps?q=${coords.lat},${coords.lng}`} target="_blank" rel="noreferrer" className="underline">conferir no mapa</a></p>
+        : <p className="mt-2 text-sm text-brand-900">Não reconheci coordenadas nesse texto.</p>)}
+      <p className="mt-4 text-xs text-ink-400">A leitura de QR só é aceita dentro do raio configurado em volta deste ponto. A alteração fica registrada na auditoria.</p>
+      {salvar.error && <div className="mt-3"><CaixaErro erro={salvar.error} /></div>}
     </Modal>
   );
 }

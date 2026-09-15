@@ -69,7 +69,8 @@ export const origensPermitidas = env.CORS_ORIGINS.split(',')
  * Em produção o segredo padrão do repositório não pode passar.
  * É o erro mais comum e mais caro em deploy apressado.
  */
-const SEGREDOS_PROIBIDOS = ['troque-este-segredo-em-producao-com-32-chars', 'changeme', 'secret'];
+// Inclui os valores dos arquivos .example: copiar o .env de desenvolvimento para produção é o erro mais provável.
+const SEGREDOS_PROIBIDOS = ['dev-segredo-local', 'teste-segredo', 'troque-este-segredo', 'changeme', 'secret', '<TROCAR'];
 if (ehProducao && SEGREDOS_PROIBIDOS.some((s) => env.JWT_SECRET.includes(s))) {
   console.error('\n[env] JWT_SECRET ainda é o valor de exemplo. Gere um novo antes de subir em produção.\n');
   process.exit(1);

@@ -17,7 +17,7 @@ export interface Paginado<T> { total: number; pagina?: number; porPagina?: numbe
 export interface Endereco {
   id: string; logradouro: string; numero: string; complemento?: string | null; bairro: string;
   cidade: string; uf: string; cep: string; tipo: string; areaM2?: number | null;
-  lat?: number | null; lng?: number | null; principal: boolean;
+  lat?: number | null; lng?: number | null; coordenadasEm?: string | null; principal: boolean;
   rota?: { id: string; nome: string } | null;
 }
 
@@ -52,10 +52,10 @@ export interface OSDetalhe extends Omit<OSResumo, 'cliente' | 'endereco' | 'tipo
   pragas: { praga: { nome: string } }[];
   produtos: {
     id: string; quantidade: number; dose?: string | null; diluente?: string | null;
-    qrLidoEm?: string | null; qrDistanciaM?: number | null;
+    qrLidoEm?: string | null; qrDistanciaM?: number | null; qrManual?: boolean;
     produto: { nome: string; unidade: string; exigeQR: boolean }; lote: { codigo: string; validade: string | null };
   }[];
-  leituras: { id: string; lidoEm: string; condicao: string; acao: string; distanciaM?: number | null; ponto: PontoQR }[];
+  leituras: { id: string; lidoEm: string; condicao: string; acao: string; distanciaM?: number | null; manual?: boolean; ponto: PontoQR }[];
   parcelas?: { id: string; numero: string; vencimento: string; valor: number; forma: string; estado: EstadoParcela }[];
   pontosDoLocal: PontoQR[];
   pendencias: string[];
