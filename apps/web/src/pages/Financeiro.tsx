@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import type { EstadoParcela } from '../lib/tipos';
-import { brl, data, documento, isoLocal } from '../lib/formato';
+import { brl, data, documento, hora, isoLocal } from '../lib/formato';
 import { Cabecalho, CaixaErro, Carregando, Chip, Kpi, SeloParcela, useToast, Vazio } from '../components/ui';
 
 interface Parcela {
@@ -12,6 +12,11 @@ interface Parcela {
 }
 interface Resumo { estado: EstadoParcela; _count: number; _sum: { valor: number | null } }
 interface Inadimplente { cliente: { id: string; nome: string; telefones: { numero: string }[] }; total: number; parcelas: number; maisAntiga: string }
+interface EventoWebhook {
+  id: string; evento: string; asaasId?: string | null; resultado: 'APLICADO' | 'SEM_CORRESPONDENCIA' | 'IGNORADO';
+  detalhe?: string | null; recebidoEm: string;
+  parcela?: { id: string; numero: string; valor: number; vencimento: string; estado: EstadoParcela; cliente: { id: string; nome: string }; ordem?: { id: string; numero: number } | null } | null;
+}
 interface Contador {
   mes: string; totalServicos: number; valorFaturado: number; valorRecebido: number;
   linhas: { os: number; executadoEm: string; tomador: string; documento: string; servico: string; valor: number; recebido: number; forma: string }[];
@@ -20,13 +25,14 @@ interface Contador {
 export default function Financeiro() {
   const qc = useQueryClient();
   const toast = useToast();
-  const [aba, setAba] = useState<'parcelas' | 'inadimplencia' | 'contador'>('parcelas');
+  const [aba, setAba] = useState<'parcelas' | 'inadimplencia' | 'contador' | 'webhook'>('parcelas');
   const [estado, setEstado] = useState<EstadoParcela | ''>('');
   const [mes, setMes] = useState(isoLocal(new Date()).slice(0, 7));
 
   const parcelas = useQuery({ queryKey: ['financeiro', 'parcelas', estado], queryFn: () => api<{ itens: Parcela[]; resumo: Resumo[] }>(`/financeiro/parcelas${estado ? `?estado=${estado}` : ''}`) });
   const inad = useQuery({ queryKey: ['financeiro', 'inad'], enabled: aba === 'inadimplencia', queryFn: () => api<Inadimplente[]>('/financeiro/inadimplentes') });
   const contador = useQuery({ queryKey: ['financeiro', 'contador', mes], enabled: aba === 'contador', queryFn: () => api<Contador>(`/financeiro/relatorio-contador?mes=${mes}`) });
+  const eventos = useQuery({ queryKey: ['financeiro', 'webhook'], enabled: aba === 'webhook', refetchInterval: aba === 'webhook' ? 30_000 : false, queryFn: () => api<{ total: number; itens: EventoWebhook[] }>('/financeiro/webhooks') });
 
   const baixa = useMutation({
     mutationFn: (id: string) => api(`/financeiro/parcelas/${id}/baixa`, { metodo: 'POST', corpo: {} }),
@@ -60,7 +66,7 @@ export default function Financeiro() {
 
       <div className="card overflow-hidden">
         <div className="flex overflow-x-auto border-b border-ink-200 px-2">
-          {([['parcelas', 'Parcelas'], ['inadimplencia', 'Inadimplência'], ['contador', 'Relatório do contador']] as const).map(([k, n]) => (
+          {([['parcelas', 'Parcelas'], ['inadimplencia', 'Inadimplência'], ['contador', 'Relatório do contador'], ['webhook', 'Avisos do Asaas']] as const).map(([k, n]) => (
             <button key={k} onClick={() => setAba(k)} className={`whitespace-nowrap border-b-[2.5px] px-4 py-3 text-sm font-bold ${aba === k ? 'border-brand-500 text-ink-900' : 'border-transparent text-ink-500'}`}>{n}</button>
           ))}
         </div>
@@ -116,6 +122,47 @@ export default function Financeiro() {
             })}
           </div>
         ))}
+
+        {aba === 'webhook' && (
+          <div className="p-4">
+            <p className="mb-4 text-xs text-ink-500">
+              Tudo que o Asaas avisou sobre as cobranças, na ordem em que chegou. É aqui que se confere
+              um pagamento contestado: se o aviso não está nesta lista, o Asaas não chegou a avisar.
+            </p>
+            {eventos.error && <div className="mb-4"><CaixaErro erro={eventos.error} /></div>}
+            {eventos.isLoading ? <Carregando /> : !eventos.data?.itens.length ? (
+              <Vazio icone="🔔" texto="Nenhum aviso recebido ainda." />
+            ) : (
+              <div className="overflow-x-auto rounded-xl border border-ink-200">
+                <table className="tb">
+                  <thead><tr><th>Recebido</th><th>Evento</th><th>Cliente</th><th>Parcela</th><th>O que o sistema fez</th><th>Cobrança no Asaas</th></tr></thead>
+                  <tbody>{eventos.data.itens.map((e) => (
+                    <tr key={e.id}>
+                      <td className="num whitespace-nowrap text-xs">{data(e.recebidoEm)} {hora(e.recebidoEm)}</td>
+                      <td className="font-mono text-[11px]">{e.evento}</td>
+                      <td className="font-semibold text-ink-800">
+                        {e.parcela ? <Link to={`/clientes/${e.parcela.cliente.id}`} className="hover:underline">{e.parcela.cliente.nome}</Link> : '—'}
+                      </td>
+                      <td className="text-xs">
+                        {e.parcela ? <>
+                          {e.parcela.numero} · {brl(e.parcela.valor)}
+                          {e.parcela.ordem && <> · <Link to={`/os/${e.parcela.ordem.id}`} className="font-mono underline">OS #{e.parcela.ordem.numero}</Link></>}
+                        </> : '—'}
+                      </td>
+                      <td className="text-xs">
+                        {e.resultado === 'APLICADO'
+                          ? <Chip ativo>baixa feita</Chip>
+                          : <Chip>{e.resultado === 'SEM_CORRESPONDENCIA' ? 'sem parcela' : 'sem efeito'}</Chip>}
+                        {e.detalhe && <span className="ml-2 text-ink-500">{e.detalhe}</span>}
+                      </td>
+                      <td className="font-mono text-[11px] text-ink-400">{e.asaasId ?? '—'}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
 
         {aba === 'contador' && (
           <div className="p-4">

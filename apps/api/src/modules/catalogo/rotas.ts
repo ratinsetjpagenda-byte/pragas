@@ -28,8 +28,13 @@ export default async function rotasCatalogo(app: FastifyInstance) {
   });
   app.get('/produtos', async (req) => {
     const u = contexto(req);
+    // O app do técnico só quer os ativos; a tela de catálogo precisa ver os
+    // desativados para poder reativá-los.
+    const { incluirInativos } = z
+      .object({ incluirInativos: z.coerce.boolean().default(false) })
+      .parse(req.query);
     return prisma.produto.findMany({
-      where: { tenantId: u.tenantId, ativo: true },
+      where: { tenantId: u.tenantId, ...(incluirInativos ? {} : { ativo: true }) },
       include: { lotes: { orderBy: { validade: 'asc' } } },
       orderBy: { nome: 'asc' },
     });

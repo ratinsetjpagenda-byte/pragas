@@ -44,19 +44,51 @@ export default async function rotasFinanceiro(app: FastifyInstance) {
         .passthrough()
         .parse(req.body);
 
-      if (evento.payment && ['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED'].includes(evento.event)) {
+      // A parcela é quem diz de qual empresa é o aviso: o Asaas não manda tenant.
+      const parcela = evento.payment
+        ? await prisma.parcela.findFirst({ where: { asaasId: evento.payment.id } })
+        : null;
+
+      let resultado = 'IGNORADO';
+      let detalhe: string | undefined;
+
+      if (!evento.payment) {
+        detalhe = 'Evento sem cobrança.';
+      } else if (!parcela) {
+        resultado = 'SEM_CORRESPONDENCIA';
+        detalhe = 'Nenhuma parcela com este id do Asaas.';
+      } else if (['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED'].includes(evento.event)) {
         const r = await prisma.parcela.updateMany({
-          where: { asaasId: evento.payment.id, estado: { not: 'PAGO' } },
+          where: { id: parcela.id, estado: { not: 'PAGO' } },
           data: { estado: 'PAGO', pagoEm: evento.payment.paymentDate ? new Date(evento.payment.paymentDate) : new Date() },
         });
+        // count 0 = reenvio do Asaas sobre uma parcela já baixada. Não é erro.
+        resultado = r.count ? 'APLICADO' : 'IGNORADO';
+        detalhe = r.count ? `Parcela ${parcela.numero} baixada.` : 'Parcela já estava paga.';
         req.log.info({ asaasId: evento.payment.id, atualizadas: r.count }, 'pagamento confirmado pelo Asaas');
-      }
-      if (evento.payment && evento.event === 'PAYMENT_OVERDUE') {
-        await prisma.parcela.updateMany({
-          where: { asaasId: evento.payment.id, estado: 'A_VENCER' },
+      } else if (evento.event === 'PAYMENT_OVERDUE') {
+        const r = await prisma.parcela.updateMany({
+          where: { id: parcela.id, estado: 'A_VENCER' },
           data: { estado: 'EM_ATRASO' },
         });
+        resultado = r.count ? 'APLICADO' : 'IGNORADO';
+        detalhe = r.count ? `Parcela ${parcela.numero} marcada em atraso.` : 'Parcela não estava a vencer.';
+      } else {
+        detalhe = 'Evento sem tratamento no sistema.';
       }
+
+      // Guardar por último: o histórico registra o que de fato aconteceu.
+      await prisma.eventoWebhook.create({
+        data: {
+          tenantId: parcela?.tenantId,
+          evento: evento.event,
+          asaasId: evento.payment?.id,
+          parcelaId: parcela?.id,
+          resultado,
+          detalhe,
+          payload: evento as object,
+        },
+      });
       // Responder 200 sempre que o token for válido: o Asaas reenvia em caso de erro.
       return rep.send({ recebido: true });
     },
@@ -66,6 +98,44 @@ export default async function rotasFinanceiro(app: FastifyInstance) {
   app.register(async (priv) => {
     priv.addHook('preHandler', priv.autenticar);
     priv.addHook('preHandler', priv.exigirPapel('ADMIN', 'OPERADOR'));
+
+    /** Histórico do que o Asaas avisou — é onde se confere um pagamento contestado. */
+    priv.get('/webhooks', async (req) => {
+      const u = contexto(req);
+      const f = z.object({
+        resultado: z.enum(['APLICADO', 'SEM_CORRESPONDENCIA', 'IGNORADO']).optional(),
+        parcelaId: z.string().optional(),
+        pagina: z.coerce.number().int().min(1).default(1),
+        porPagina: z.coerce.number().int().min(1).max(100).default(50),
+      }).parse(req.query);
+
+      // Eventos sem dono (cobrança de outra conta) não aparecem para ninguém.
+      const where = {
+        tenantId: u.tenantId,
+        ...(f.resultado ? { resultado: f.resultado } : {}),
+        ...(f.parcelaId ? { parcelaId: f.parcelaId } : {}),
+      };
+      const [total, itens] = await prisma.$transaction([
+        prisma.eventoWebhook.count({ where }),
+        prisma.eventoWebhook.findMany({
+          where,
+          orderBy: { recebidoEm: 'desc' },
+          skip: (f.pagina - 1) * f.porPagina,
+          take: f.porPagina,
+          select: {
+            id: true, evento: true, asaasId: true, resultado: true, detalhe: true, recebidoEm: true,
+            parcela: {
+              select: {
+                id: true, numero: true, valor: true, vencimento: true, estado: true,
+                cliente: { select: { id: true, nome: true } },
+                ordem: { select: { id: true, numero: true } },
+              },
+            },
+          },
+        }),
+      ]);
+      return { total, pagina: f.pagina, porPagina: f.porPagina, itens };
+    });
 
     priv.get('/parcelas', async (req) => {
       const u = contexto(req);

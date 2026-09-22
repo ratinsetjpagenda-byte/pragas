@@ -25,6 +25,8 @@ export async function apagarTenant(prisma: PrismaClient, tenantId: string) {
       prisma.oSFoto.deleteMany({ where: daOS }),
       prisma.oSPraga.deleteMany({ where: daOS }),
       // O que referencia a OS
+      // Antes das parcelas: o histórico aponta para elas.
+      prisma.eventoWebhook.deleteMany({ where: { tenantId } }),
       prisma.parcela.deleteMany({ where: { tenantId } }),
       prisma.movimentoEstoque.deleteMany({ where: { tenantId } }),
       prisma.ordemServico.deleteMany({ where: { tenantId } }),

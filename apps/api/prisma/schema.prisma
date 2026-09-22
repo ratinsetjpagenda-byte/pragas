@@ -40,6 +40,7 @@ model Tenant {
   ordens       OrdemServico[]
   parcelas     Parcela[]
   auditoria    AuditLog[]
+  webhooks     EventoWebhook[]
 
   @@map("tenants")
 }
@@ -712,6 +713,34 @@ model Parcela {
 
   @@index([tenantId, estado])
   @@index([tenantId, vencimento])
+  webhooks EventoWebhook[]
+
   @@index([asaasId])
   @@map("parcelas")
+}
+
+/// Tudo que o Asaas manda, guardado como chegou.
+///
+/// Serve para duas perguntas que aparecem quando um cliente diz que pagou:
+/// "o Asaas chegou a avisar?" e "o que o sistema fez com o aviso?".
+/// O tenant só existe quando a cobrança foi reconhecida — um aviso de uma
+/// cobrança que não é nossa é registrado do mesmo jeito, sem dono.
+model EventoWebhook {
+  id         String   @id @default(cuid())
+  tenantId   String?
+  origem     String   @default("ASAAS")
+  evento     String   // PAYMENT_RECEIVED, PAYMENT_OVERDUE…
+  asaasId    String?  // id da cobrança no Asaas
+  parcelaId  String?
+  resultado  String   // APLICADO, SEM_CORRESPONDENCIA, IGNORADO
+  detalhe    String?
+  payload    Json
+  recebidoEm DateTime @default(now())
+
+  tenant  Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  parcela Parcela? @relation(fields: [parcelaId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, recebidoEm])
+  @@index([asaasId])
+  @@map("eventos_webhook")
 }

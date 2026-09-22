@@ -23,13 +23,13 @@ Onde não havia resposta, o sistema foi para a opção mais segura. Cada uma é 
 
 Em ordem de impacto na operação:
 
-1. **Envio de cobrança ao Asaas.** O sistema já **recebe** a confirmação de pagamento pelo webhook, mas ainda **não cria** a cobrança (PIX/boleto) no Asaas. Hoje as parcelas nascem no sistema e a cobrança é feita por fora. Depende das credenciais da conta atual (pergunta M7).
+1. **Envio de cobrança ao Asaas.** O sistema já **recebe** a confirmação de pagamento pelo webhook — e agora **guarda o histórico** de tudo que o Asaas avisou (Financeiro → Avisos do Asaas) — mas ainda **não cria** a cobrança (PIX/boleto) no Asaas. Hoje as parcelas nascem no sistema e a cobrança é feita por fora. Depende das credenciais da conta atual (pergunta M7).
 2. **PDF da Ordem de Serviço e do laudo.** Depende de 2 ou 3 OS reais impressas (pergunta M4) para copiar o layout exigido.
 3. **Impressão das etiquetas QR** dos pontos e dos lotes. Os códigos já são gerados; falta a folha para imprimir.
 4. **Fotos do atendimento.** Precisa de armazenamento de arquivos (S3 ou similar).
 5. **WhatsApp e e-mail** automáticos (confirmação de agendamento, cobrança, pesquisa de satisfação).
 6. **Migração do Benu.** Script de importação por CSV — depende do corte de histórico (M1) e de o "Exportar" do Benu entregar CSV (M2).
-7. **Telas de cadastro que existem só na API:** novo contrato, editar cliente, novo endereço e contato, catálogo de produtos e tipos de serviço. Hoje esses dados vêm do seed ou pela API.
+7. **Telas de cadastro que existem só na API:** novo contrato, editar cliente, novo endereço e contato, e tipos de serviço. Hoje esses dados vêm do seed ou pela API. *(O catálogo de produtos já tem tela: Estoque → Produtos.)*
 8. **Envelope / fechamento de caixa** do técnico (pergunta E25 — pode nem ser necessário).
 9. **Orçamento / proposta comercial** — lacuna identificada na validação (pergunta E5).
 10. **Relatório de produtividade** e **cálculo de comissão** (E26).
