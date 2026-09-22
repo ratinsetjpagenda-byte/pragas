@@ -42,7 +42,7 @@ export interface OSDetalhe extends Omit<OSResumo, 'cliente' | 'endereco' | 'tipo
   execucao: string; motivoNaoExecucao?: string | null;
   checkinEm?: string | null; checkoutEm?: string | null;
   observacoes?: string | null; verificacoes?: string | null;
-  assinaturaNome?: string | null; assinaturaEm?: string | null; garantiaMeses: number;
+  assinaturaNome?: string | null; assinaturaImagem?: string | null; assinaturaEm?: string | null; garantiaMeses: number;
   cliente: { id: string; nome: string; razaoSocial?: string | null; documento: string;
     contatos: { nome: string; cargo?: string | null; telefone?: string | null; paraOS: boolean }[];
     telefones: { numero: string; tipo: string }[] };

@@ -39,7 +39,7 @@ const agendarSchema = z.object({
   dataAgendada: z.coerce.date(),
   duracaoMin: z.number().int().min(15).max(720).optional(),
   valorCentavos: z.number().int().min(0).optional(),
-  formaPagamento: z.enum(['PIX', 'BOLETO', 'DINHEIRO', 'CARTAO', 'SEM_FATURAMENTO']).default('PIX'),
+  formaPagamento: z.enum(['PIX', 'BOLETO']).default('PIX'),
   parcelas: z.number().int().min(1).max(12).default(1),
   confirmacao: z.enum(['NAO_CONFIRMADO', 'CONFIRMADO_MANUAL', 'CONFIRMADO_EMAIL']).default('NAO_CONFIRMADO'),
   pragaIds: z.array(z.string()).max(30).default([]),
@@ -151,11 +151,12 @@ export default async function rotasOS(app: FastifyInstance) {
     if (!tipo) throw ErroNaoEncontrado('Tipo de serviço');
     if (!tecnico) throw ErroValidacao('Técnico inválido ou inativo.');
 
+    let contrato = null;
     if (d.contratoId) {
-      const ct = await prisma.contrato.findFirst({
+      contrato = await prisma.contrato.findFirst({
         where: { id: d.contratoId, tenantId: u.tenantId, clienteId: d.clienteId, deletedAt: null },
       });
-      if (!ct) throw ErroValidacao('O contrato não pertence a este cliente.');
+      if (!contrato) throw ErroValidacao('O contrato não pertence a este cliente.');
     }
 
     const duracao = d.duracaoMin ?? tipo.duracaoMin;
@@ -166,8 +167,13 @@ export default async function rotasOS(app: FastifyInstance) {
       });
     }
 
-    const semCobranca = d.tipoAgenda !== 'SERVICO' || d.formaPagamento === 'SEM_FATURAMENTO';
+    // Não se cobra pela OS quando ela não é serviço (visita, reserva),
+    // quando o serviço já está pago pela mensalidade do contrato,
+    // ou quando quem agendou digitou valor zero de propósito.
+    const peloContrato = contrato?.faturamento === 'POR_CONTRATO';
+    const semCobranca = d.tipoAgenda !== 'SERVICO' || peloContrato || d.valorCentavos === 0;
     const valor = semCobranca ? 0 : d.valorCentavos ?? tipo.valorBase;
+    const forma = semCobranca ? 'SEM_FATURAMENTO' : d.formaPagamento;
 
     const os = await prisma.$transaction(async (tx) => {
       const numero = await proximoNumero(tx, u.tenantId);
@@ -188,7 +194,7 @@ export default async function rotasOS(app: FastifyInstance) {
           garantiaMeses: tipo.garantiaMes,
           confirmacao: d.confirmacao,
           valor,
-          formaPagamento: d.formaPagamento,
+          formaPagamento: forma,
           parcelasQtd: d.parcelas,
           observacoes: d.observacoes,
           pragas: { create: d.pragaIds.map((pragaId) => ({ pragaId })) },
@@ -212,7 +218,7 @@ export default async function rotasOS(app: FastifyInstance) {
               numero: `${i + 1}/${d.parcelas}`,
               vencimento: venc,
               valor: base + (i === 0 ? sobra : 0),
-              forma: d.formaPagamento,
+              forma,
             },
           });
         }
@@ -442,12 +448,18 @@ export default async function rotasOS(app: FastifyInstance) {
   app.post('/:id/assinatura', { preHandler: [campo] }, async (req) => {
     const u = contexto(req);
     const { id: osId } = id.parse(req.params);
-    const d = z.object({ nome: z.string().min(2).max(120), documento: z.string().max(20).optional() }).parse(req.body);
+    const d = z.object({
+      nome: z.string().trim().min(2).max(120),
+      documento: z.string().max(20).optional(),
+      // O traço feito no dedo, no celular do técnico. É a prova de que o
+      // cliente aceitou o serviço: sem imagem a assinatura não vale.
+      imagem: z.string().regex(/^data:image\/png;base64,[A-Za-z0-9+/=]{100,}$/, 'Assinatura inválida.').max(400_000),
+    }).parse(req.body);
     const os = await carregarOS(u, osId);
     exigirStatus(os.status, ['EM_ANDAMENTO'], 'coletar assinatura em');
     await prisma.ordemServico.update({
       where: { id: os.id },
-      data: { assinaturaNome: d.nome, assinaturaEm: new Date() },
+      data: { assinaturaNome: d.nome, assinaturaImagem: d.imagem, assinaturaEm: new Date() },
     });
     return responderOS(u, os.id);
   });
@@ -466,7 +478,7 @@ export default async function rotasOS(app: FastifyInstance) {
       throw ErroRegra('Ainda falta concluir alguns itens antes de fechar a OS.', { pendencias: faltas });
     }
 
-    const pagoNaHora = ['PIX', 'DINHEIRO', 'CARTAO'].includes(os.formaPagamento);
+    const pagoNaHora = os.formaPagamento === 'PIX';
 
     await prisma.$transaction(async (tx) => {
       await tx.ordemServico.update({

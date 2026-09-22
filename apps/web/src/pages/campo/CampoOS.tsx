@@ -7,6 +7,7 @@ import type { OSDetalhe, PontoQR, Produto } from '../../lib/tipos';
 import { hora, qtd } from '../../lib/formato';
 import { CaixaErro, Carregando, Modal, SeloStatus, useToast } from '../../components/ui';
 import { pegarPosicao } from '../../lib/geo';
+import PadAssinatura from '../../components/PadAssinatura';
 
 // A biblioteca de QR pesa ~350 KB: só baixa quando o técnico toca em Escanear.
 const QrLeitor = lazy(() => import('../../components/QrLeitor'));
@@ -148,8 +149,8 @@ export default function CampoOS() {
             )}
 
             {/* ASSINATURA */}
-            <Assinatura atual={o.assinaturaNome} sugestao={contato?.nome} carregando={acao.isPending}
-              aoSalvar={(nome) => acao.mutate({ caminho: '/assinatura', corpo: { nome } }, { onSuccess: () => toast('Assinatura registrada') })} />
+            <Assinatura atual={o.assinaturaNome} imagem={o.assinaturaImagem} sugestao={contato?.nome} carregando={acao.isPending}
+              aoSalvar={(nome, imagem) => acao.mutate({ caminho: '/assinatura', corpo: { nome, imagem } }, { onSuccess: () => toast('Assinatura registrada') })} />
 
             {o.pendencias.length > 0 && (
               <div className="rounded-xl border border-brand-300 bg-brand-50 p-3">
@@ -198,17 +199,31 @@ export default function CampoOS() {
   );
 }
 
-function Assinatura({ atual, sugestao, aoSalvar, carregando }: { atual?: string | null; sugestao?: string; aoSalvar: (n: string) => void; carregando: boolean }) {
+function Assinatura({ atual, imagem, sugestao, aoSalvar, carregando }: {
+  atual?: string | null; imagem?: string | null; sugestao?: string;
+  aoSalvar: (nome: string, imagem: string) => void; carregando: boolean;
+}) {
   const [nome, setNome] = useState(sugestao ?? '');
+  const [traco, setTraco] = useState<string | null>(null);
+
   if (atual) {
-    return <div className="card p-4 text-sm"><span className="font-bold text-ink-900">✓ Assinado por</span> {atual}</div>;
+    return (
+      <div className="card p-4 text-sm">
+        <div><span className="font-bold text-ink-900">✓ Assinado por</span> {atual}</div>
+        {imagem && <img src={imagem} alt={`Assinatura de ${atual}`} className="mt-2 h-24 w-full rounded-lg bg-white object-contain" />}
+      </div>
+    );
   }
   return (
     <div className="card p-4">
       <h2 className="mb-2 text-[11px] font-extrabold uppercase tracking-[.14em] text-ink-900">Assinatura do cliente</h2>
       <label className="lbl" htmlFor="assinante">Nome de quem recebeu o serviço</label>
-      <input id="assinante" className="fld mb-2" value={nome} onChange={(e) => setNome(e.target.value)} />
-      <button disabled={nome.trim().length < 2 || carregando} onClick={() => aoSalvar(nome.trim())} className="btn btn-gh btn-md w-full">Confirmar assinatura</button>
+      <input id="assinante" className="fld mb-3" value={nome} onChange={(e) => setNome(e.target.value)} />
+      <PadAssinatura aoMudar={setTraco} />
+      <button disabled={nome.trim().length < 2 || !traco || carregando}
+        onClick={() => traco && aoSalvar(nome.trim(), traco)} className="btn btn-gh btn-md mt-3 w-full">
+        Confirmar assinatura
+      </button>
     </div>
   );
 }

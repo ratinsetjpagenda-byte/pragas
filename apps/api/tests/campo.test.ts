@@ -133,6 +133,9 @@ describe('pontos fixos com QR', () => {
   });
 });
 
+// O traço que o cliente faz no celular do técnico, como o canvas o envia.
+const ASSINATURA = `data:image/png;base64,${'iVBORw0KGgoAAAANSUhEUg'.repeat(8)}`;
+
 describe('conclusão', () => {
   it('sem assinatura ainda não fecha', async () => {
     const r = await chamar('POST', `/os/${OS}/concluir`, TEC);
@@ -141,7 +144,13 @@ describe('conclusão', () => {
   });
 
   it('com tudo preenchido fecha, e depois não aceita mais lançamentos', async () => {
-    await chamar('POST', `/os/${OS}/assinatura`, TEC, { nome: 'Fábio Lins' });
+    // Nome sem o desenho não vale como assinatura.
+    const soNome = await chamar('POST', `/os/${OS}/assinatura`, TEC, { nome: 'Fábio Lins' });
+    expect(soNome.status).toBe(422);
+
+    const assinou = await chamar('POST', `/os/${OS}/assinatura`, TEC, { nome: 'Fábio Lins', imagem: ASSINATURA });
+    expect(assinou.status).toBe(200);
+    expect(assinou.corpo.assinaturaImagem).toBe(ASSINATURA);
     const r = await chamar('POST', `/os/${OS}/concluir`, TEC, { verificacoes: 'Frestas na doca.' });
     expect(r.status).toBe(200);
     expect(r.corpo.status).toBe('CONCLUIDO');

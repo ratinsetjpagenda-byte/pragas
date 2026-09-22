@@ -114,7 +114,7 @@ export async function pendenciasParaConcluir(osId: string) {
     }
   }
 
-  if (!os.assinaturaNome) faltas.push('Coletar a assinatura do cliente.');
+  if (!os.assinaturaImagem) faltas.push('Coletar a assinatura do cliente.');
 
   return faltas;
 }

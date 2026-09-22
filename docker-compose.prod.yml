@@ -14,6 +14,7 @@ services:
     image: postgres:16-alpine
     restart: always
     environment:
+      TZ: ${TZ:-America/Fortaleza}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
@@ -47,6 +48,9 @@ services:
       context: ./apps/api
       target: prod
     restart: always
+    # Sem fuso definido o container roda em UTC e o corte do dia sai errado.
+    environment:
+      TZ: ${TZ:-America/Fortaleza}
     env_file: .env.production
     networks: [interna]
     read_only: true                    # sistema de arquivos só leitura

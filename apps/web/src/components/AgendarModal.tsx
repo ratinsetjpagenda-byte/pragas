@@ -4,10 +4,12 @@ import { useNavigate } from 'react-router-dom';
 import { api, ErroApi } from '../lib/api';
 import type { Endereco, OSDetalhe, Paginado } from '../lib/tipos';
 import { brl, isoLocal } from '../lib/formato';
-import { CaixaErro, Modal, useToast } from './ui';
+import { CaixaErro, Chip, Modal, useToast } from './ui';
+import NovoClienteModal from './NovoClienteModal';
+import { documento as formatarDoc } from '../lib/formato';
 
-interface ClienteLista { id: string; nome: string; documento: string }
-interface ClienteFicha { id: string; enderecos: Endereco[] }
+interface ClienteLista { id: string; nome: string; documento: string; enderecos: Endereco[] }
+interface ClienteFicha { id: string; nome: string; enderecos: Endereco[] }
 interface TipoServico { id: string; nome: string; duracaoMin: number; valorBase: number; exigeQR: boolean }
 interface Pessoa { id: string; nome: string; papel: string }
 
@@ -19,6 +21,9 @@ export default function AgendarModal({ aberto, aoFechar, inicial }: {
   const navegar = useNavigate();
 
   const [busca, setBusca] = useState('');
+  const [buscaAplicada, setBuscaAplicada] = useState('');
+  const [clienteNome, setClienteNome] = useState('');
+  const [cadastrando, setCadastrando] = useState(false);
   const [f, setF] = useState({
     clienteId: inicial?.clienteId ?? '', enderecoId: '', tipoServicoId: '', tecnicoId: inicial?.tecnicoId ?? '',
     responsavelTecnicoId: '', data: inicial?.data ?? isoLocal(new Date()), hora: '09:00',
@@ -26,10 +31,24 @@ export default function AgendarModal({ aberto, aoFechar, inicial }: {
   });
   const mudar = (campo: keyof typeof f, valor: string | number) => setF((x) => ({ ...x, [campo]: valor }));
 
+  // Espera o usuário parar de digitar: sem isso é uma requisição por tecla.
+  useEffect(() => {
+    const t = setTimeout(() => setBuscaAplicada(busca.trim()), 300);
+    return () => clearTimeout(t);
+  }, [busca]);
+
+  // A API já procura por nome, razão social, nº do cliente e CPF/CNPJ (só os dígitos).
   const clientes = useQuery({
-    queryKey: ['clientes', 'busca', busca], enabled: aberto,
-    queryFn: () => api<Paginado<ClienteLista>>(`/clientes?porPagina=30${busca ? `&q=${encodeURIComponent(busca)}` : ''}`),
+    queryKey: ['clientes', 'busca', buscaAplicada],
+    enabled: aberto && !f.clienteId && buscaAplicada.length >= 2,
+    queryFn: () => api<Paginado<ClienteLista>>(`/clientes?porPagina=8&q=${encodeURIComponent(buscaAplicada)}`),
   });
+
+  function escolher(c: { id: string; nome: string }) {
+    setF((x) => ({ ...x, clienteId: c.id, enderecoId: '' }));
+    setClienteNome(c.nome);
+    setBusca('');
+  }
   const ficha = useQuery({
     queryKey: ['cliente', f.clienteId], enabled: aberto && !!f.clienteId,
     queryFn: () => api<ClienteFicha>(`/clientes/${f.clienteId}`),
@@ -41,6 +60,7 @@ export default function AgendarModal({ aberto, aoFechar, inicial }: {
   useEffect(() => {
     const e = ficha.data?.enderecos.find((x) => x.principal) ?? ficha.data?.enderecos[0];
     if (e) setF((x) => ({ ...x, enderecoId: e.id }));
+    if (ficha.data) setClienteNome((n) => n || ficha.data.nome);
   }, [ficha.data]);
 
   const tipo = tipos.data?.find((t) => t.id === f.tipoServicoId);
@@ -91,17 +111,59 @@ export default function AgendarModal({ aberto, aoFechar, inicial }: {
           <legend className="mb-3 text-sm font-bold uppercase tracking-wide text-ink-900">1 · Cliente</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label className="lbl">Buscar cliente</label>
-              <input className="fld" placeholder="Nome, CNPJ ou nº do cliente" value={busca} onChange={(e) => setBusca(e.target.value)} />
+              <label className="lbl" htmlFor="busca-cliente">Cliente *</label>
+              {f.clienteId ? (
+                <div className="flex items-center gap-3 rounded-xl border-[1.5px] border-ink-900 bg-ink-50 px-3 py-2.5">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-bold text-ink-900">{clienteNome || 'Cliente selecionado'}</span>
+                    <span className="block text-xs text-ink-500">
+                      {ficha.data?.enderecos.length ? `${ficha.data.enderecos.length} endereço(s) cadastrado(s)` : 'carregando endereços…'}
+                    </span>
+                  </span>
+                  <button type="button" onClick={() => { setF((x) => ({ ...x, clienteId: '', enderecoId: '' })); setClienteNome(''); }}
+                    className="btn btn-gh btn-sm">Trocar</button>
+                </div>
+              ) : (
+                <>
+                  <input id="busca-cliente" className="fld" autoComplete="off"
+                    placeholder="Digite o nome ou o CPF/CNPJ do cliente"
+                    value={busca} onChange={(e) => setBusca(e.target.value)} />
+                  {buscaAplicada.length >= 2 && (
+                    <div className="mt-2 overflow-hidden rounded-xl border border-ink-200">
+                      {clientes.isLoading && <p className="px-3 py-3 text-sm text-ink-400">Procurando…</p>}
+                      {clientes.data?.itens.map((c) => (
+                        <button type="button" key={c.id} onClick={() => escolher(c)}
+                          className="flex w-full items-center gap-3 border-b border-ink-100 px-3 py-2.5 text-left last:border-0 hover:bg-brand-50">
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-semibold text-ink-900">{c.nome}</span>
+                            <span className="block truncate text-xs text-ink-400">
+                              {formatarDoc(c.documento)}{c.enderecos?.[0] ? ` · ${c.enderecos[0].bairro}` : ''}
+                            </span>
+                          </span>
+                          <Chip>usar</Chip>
+                        </button>
+                      ))}
+                      {clientes.data && clientes.data.itens.length === 0 && (
+                        <div className="px-3 py-4 text-center">
+                          <p className="text-sm text-ink-500">Nenhum cliente com “{buscaAplicada}”.</p>
+                          <button type="button" onClick={() => setCadastrando(true)} className="btn btn-pri btn-sm mt-2">
+                            + Cadastrar este cliente agora
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  <div className="hint mt-1.5">
+                    Cliente novo?{' '}
+                    <button type="button" onClick={() => setCadastrando(true)} className="font-bold text-ink-900 underline">
+                      Cadastrar agora
+                    </button>{' '}
+                    — o cadastro completo abre aqui e já volta para o agendamento.
+                  </div>
+                </>
+              )}
             </div>
-            <div>
-              <label className="lbl">Cliente *</label>
-              <select className="fld" value={f.clienteId} onChange={(e) => mudar('clienteId', e.target.value)}>
-                <option value="">— selecione —</option>
-                {clientes.data?.itens.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-              </select>
-            </div>
-            <div>
+            <div className="sm:col-span-2">
               <label className="lbl">Endereço de execução *</label>
               <select className="fld" value={f.enderecoId} onChange={(e) => mudar('enderecoId', e.target.value)} disabled={!ficha.data}>
                 {ficha.data?.enderecos.map((e) => <option key={e.id} value={e.id}>{e.logradouro}, {e.numero} — {e.bairro} ({e.tipo})</option>)}
@@ -153,8 +215,7 @@ export default function AgendarModal({ aberto, aoFechar, inicial }: {
             <div>
               <label className="lbl">Pagamento</label>
               <select className="fld" value={f.formaPagamento} onChange={(e) => mudar('formaPagamento', e.target.value)}>
-                <option value="PIX">PIX</option><option value="BOLETO">Boleto</option><option value="DINHEIRO">Dinheiro</option>
-                <option value="CARTAO">Cartão</option><option value="SEM_FATURAMENTO">Sem faturamento</option>
+                <option value="PIX">PIX</option><option value="BOLETO">Boleto</option>
               </select>
             </div>
             <div>
@@ -176,6 +237,14 @@ export default function AgendarModal({ aberto, aoFechar, inicial }: {
 
         {salvar.error && <CaixaErro erro={salvar.error} />}
       </div>
+
+      {/* Cadastro completo sem sair do agendamento: ao salvar, o cliente já vem selecionado. */}
+      {cadastrando && (
+        <NovoClienteModal
+          aoFechar={() => setCadastrando(false)}
+          aoCriar={(c) => { escolher(c); qc.invalidateQueries({ queryKey: ['clientes'] }); }}
+        />
+      )}
     </Modal>
   );
 }

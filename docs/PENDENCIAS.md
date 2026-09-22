@@ -15,6 +15,8 @@ Onde não havia resposta, o sistema foi para a opção mais segura. Cada uma é 
 | Sem GPS no celular | Check-in é **aceito sem distância** (`GEOFENCE_SEM_GPS=registrar`) | `.env` → `bloquear` |
 | Raio aceito | 300 m | `.env` → `GEOFENCE_METROS` |
 | **E28** — Quem dá baixa manual | Administrador e operador, com confirmação e auditoria | `financeiro/rotas.ts` |
+| **Formas de pagamento** | Só **PIX e boleto**. "Sem faturamento" deixou de ser escolha: vem de visita/reserva, de contrato faturado por mensalidade ou de valor zero | `agendarSchema` em `api/src/modules/os/rotas.ts` |
+| **Assinatura do cliente** | Obrigatória e **desenhada no celular do técnico**; o PNG fica no banco e aparece na OS. Sem o traço a OS não fecha | `PadAssinatura.tsx` / `POST /os/:id/assinatura` |
 | **E27** — Nota fiscal | Fora do sistema (zero NFS-e no Benu). Existe o **relatório mensal para o contador**, exportável em CSV | — |
 
 ## 2. Validado no protótipo, ainda não construído

@@ -40,6 +40,10 @@ services:
       context: ./apps/api
       target: dev
     restart: unless-stopped
+    # Container nasce em UTC. A API calcula "hoje" e os horários pelo relógio dela:
+    # sem isso, o dia começa às 21h do dia anterior no horário da Paraíba.
+    environment:
+      TZ: ${TZ:-America/Fortaleza}
     env_file: .env
     ports:
       - "127.0.0.1:3333:3333"

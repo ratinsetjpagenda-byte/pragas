@@ -92,6 +92,10 @@ export default function OrdemDetalhe() {
                   <Campo rotulo="Check-in" valor={o.checkinEm ? dataHora(o.checkinEm) : 'Ainda não'} />
                   <Campo rotulo="Conclusão" valor={o.checkoutEm ? dataHora(o.checkoutEm) : '—'} />
                   <Campo rotulo="Assinatura" valor={o.assinaturaNome ? `${o.assinaturaNome} às ${hora(o.assinaturaEm)}` : 'Pendente'} />
+                  {o.assinaturaImagem && (
+                    <img src={o.assinaturaImagem} alt={`Assinatura de ${o.assinaturaNome}`}
+                      className="mt-1 h-24 w-full rounded-lg border border-ink-200 bg-white object-contain" />
+                  )}
                 </div>
               </Secao>
               {o.pendencias.length > 0 && (

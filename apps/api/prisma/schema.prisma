@@ -566,6 +566,9 @@ model OrdemServico {
   observacoes   String?
   verificacoes  String?
   assinaturaNome String?
+  // PNG do traço, em data URL. Fica no banco porque ainda não há storage de
+  // arquivos (ver PENDENCIAS.md) e porque é a prova de que o cliente aceitou.
+  assinaturaImagem String? @db.Text
   assinaturaEm  DateTime?
   npsNota       Int?
   npsComentario String?
