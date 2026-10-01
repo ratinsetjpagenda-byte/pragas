@@ -26,7 +26,8 @@ function CardOS({ o, compacto, aoAbrir, arrastavel }: { o: OSResumo; compacto?: 
       draggable={podeArrastar}
       onDragStart={(e) => { e.dataTransfer.setData('text/os', o.id); e.dataTransfer.effectAllowed = 'move'; }}
       onClick={aoAbrir}
-      title={`${o.cliente.nome} — ${o.tipoServico.nome}`}
+      title={`${o.cliente.nome} — ${o.tipoServico.nome}
+${o.endereco.logradouro}, ${o.endereco.numero} — ${o.endereco.bairro}`}
       className={`mb-1 rounded-lg border border-l-4 px-2 py-1.5 shadow-sm transition hover:shadow-card ${cor} ${podeArrastar ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`}>
       <div className="flex items-center gap-1.5">
         <span className="num text-[11px] font-extrabold">{hora(o.dataAgendada)}</span>
@@ -35,7 +36,8 @@ function CardOS({ o, compacto, aoAbrir, arrastavel }: { o: OSResumo; compacto?: 
         {o.tipoServico.exigeQR && <span className="text-[9px] font-bold opacity-70" title="Pontos com QR">QR</span>}
       </div>
       <div className="truncate text-[11px] font-bold leading-tight">{o.cliente.nome}</div>
-      {!compacto && <div className="truncate text-[10px] leading-tight opacity-70">{o.tipoServico.nome} · {o.endereco.bairro}</div>}
+      <div className="truncate text-[10px] leading-tight opacity-70">{o.endereco.logradouro}, {o.endereco.numero} — {o.endereco.bairro}</div>
+      {!compacto && <div className="truncate text-[10px] leading-tight opacity-70">{o.tipoServico.nome}</div>}
     </div>
   );
 }

@@ -24,7 +24,7 @@ export async function entrar(email: string, senha = 'Ratinset@2026') {
   return r.json().accessToken as string;
 }
 
-export async function chamar(metodo: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, token?: string, payload?: unknown) {
+export async function chamar(metodo: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, token?: string, payload?: unknown) {
   const r = await (await api()).inject({
     method: metodo,
     url: `/api/v1${url}`,

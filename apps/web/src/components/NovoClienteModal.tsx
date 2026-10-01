@@ -1,9 +1,7 @@
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { CaixaErro, Modal, useToast } from './ui';
-
-interface Rota { id: string; nome: string }
 
 // Os 23 tipos de endereço em uso no Benu (pergunta E3 do kit: dá para agrupar?)
 const TIPOS_ENDERECO = ['ACADEMIA', 'Apartamento', 'Bloco', 'CAMINHÃO', 'Casa', 'Clínicas', 'Condomínio', 'ESCOLA', 'Escritório', 'FARMÁCIA', 'Galpão', 'HOTEL/POUSADA', 'IGREJA', 'INDÚSTRIA', 'LANCHONETE', 'Loja', 'Lote', 'MARMITARIA', 'OBRA/CONSTRUÇÃO', 'Padaria', 'Restaurante', 'Sala comercial', 'Supermercado'];
@@ -19,10 +17,9 @@ export default function NovoClienteModal({ aoFechar, aoCriar }: {
 }) {
   const qc = useQueryClient();
   const toast = useToast();
-  const rotas = useQuery({ queryKey: ['rotas'], queryFn: () => api<Rota[]>('/catalogo/rotas') });
   const [f, setF] = useState({
     tipo: 'PJ', documento: '', nome: '', razaoSocial: '', inscEstadual: '', isentoIE: false, comoEncontrou: '', prospecto: false, observacoes: '',
-    cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: 'João Pessoa', uf: 'PB', tipoEndereco: 'Restaurante', rotaId: '', areaM2: '',
+    cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: 'João Pessoa', uf: 'PB', tipoEndereco: 'Restaurante', areaM2: '',
     telefone: '', telTipo: 'WhatsApp', contatoNome: '', contatoCargo: '', email: '',
   });
   const m = (k: keyof typeof f, v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
@@ -36,7 +33,7 @@ export default function NovoClienteModal({ aoFechar, aoCriar }: {
         prospecto: f.prospecto, observacoes: f.observacoes || undefined,
         endereco: {
           logradouro: f.logradouro, numero: f.numero, complemento: f.complemento || undefined, bairro: f.bairro,
-          cidade: f.cidade, uf: f.uf, cep: f.cep, tipo: f.tipoEndereco, rotaId: f.rotaId || undefined,
+          cidade: f.cidade, uf: f.uf, cep: f.cep, tipo: f.tipoEndereco,
           areaM2: f.areaM2 ? Number(f.areaM2) : undefined,
         },
         telefone: { numero: f.telefone, tipo: f.telTipo },
@@ -80,7 +77,6 @@ export default function NovoClienteModal({ aoFechar, aoCriar }: {
             <div><label className="lbl">Cidade *</label><input className="fld" value={f.cidade} onChange={(e) => m('cidade', e.target.value)} /></div>
             <div><label className="lbl">UF *</label><input className="fld" maxLength={2} value={f.uf} onChange={(e) => m('uf', e.target.value)} /></div>
             <div><label className="lbl">Tipo de local *</label><select className="fld" value={f.tipoEndereco} onChange={(e) => m('tipoEndereco', e.target.value)}>{TIPOS_ENDERECO.map((t) => <option key={t}>{t}</option>)}</select></div>
-            <div><label className="lbl">Rota</label><select className="fld" value={f.rotaId} onChange={(e) => m('rotaId', e.target.value)}><option value="">—</option>{rotas.data?.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}</select></div>
             <div><label className="lbl">Área (m²)</label><input className="fld num" inputMode="numeric" value={f.areaM2} onChange={(e) => m('areaM2', e.target.value)} /></div>
           </div>
           <p className="mt-2 text-xs text-ink-400">As coordenadas do endereço são o que permite conferir o GPS do técnico. Sem elas, a leitura de QR não verifica distância.</p>

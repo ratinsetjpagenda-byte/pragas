@@ -53,6 +53,7 @@ async function main() {
     });
     U[p.email.split('@')[0]!] = u.id;
   }
+  await prisma.tenant.update({ where: { id: T }, data: { responsavelTecnicoId: U.alvaro } });
   const tecnicos = ['damiao', 'gildivan', 'gilson', 'marcio', 'telles'];
 
   // ── Centros de estoque: depósito + um veículo por técnico ──
@@ -73,8 +74,14 @@ async function main() {
   };
 
   // ── Tipos de serviço (exigeQR = pontos fixos instalados no cliente) ──
-  const ts = async (nome: string, ramo: string, duracaoMin: number, garantiaMes: number, reais: number, exigeQR = false) =>
-    prisma.tipoServico.create({ data: { tenantId: T, nome, ramo, duracaoMin, garantiaMes, valorBase: reais * 100, exigeQR } });
+  // O preço saiu do catálogo (reunião de 01/10): aqui ele só alimenta os
+  // valores das OS e dos contratos de exemplo.
+  const PRECO: Record<string, number> = {};
+  const ts = async (nome: string, ramo: string, duracaoMin: number, garantiaMes: number, reais: number, exigeQR = false) => {
+    const t = await prisma.tipoServico.create({ data: { tenantId: T, nome, ramo, duracaoMin, garantiaMes, exigeQR } });
+    PRECO[t.id] = reais * 100;
+    return t;
+  };
   const S = {
     dedetizacao: await ts('Dedetização geral', 'Controle de pragas', 90, 6, 380),
     desratizacao: await ts('Desratização', 'Controle de pragas', 120, 3, 540, true),
@@ -176,7 +183,7 @@ async function main() {
             tipo: d.end.tipo, rotaId: d.end.rota, areaM2: d.end.area, lat: d.end.lat, lng: d.end.lng, principal: true,
           },
         },
-        telefones: { create: { numero: d.tel, tipo: 'WhatsApp', funcao: 'Contato principal' } },
+        telefones: { create: { numero: d.tel, digitos: d.tel.replace(/\D/g, ''), tipo: 'WhatsApp', funcao: 'Contato principal' } },
         contatos: { create: { nome: d.contato, cargo: d.cargo, telefone: d.tel, email: d.email, paraOS: true } },
       },
       include: { enderecos: true },
@@ -225,8 +232,8 @@ async function main() {
       tenantId: T, numero: 'CT-2024-001', clienteId: C.redeNorte.id, gestorId: U.jandouglas, dataVenda: dia(-600), inicio: dia(-590), fim: dia(500),
       renovacao: 'Automática (12m)', faturamento: 'POR_CONTRATO', valorMensal: 240000, situacao: 'Ativo', assinado: true,
       plano: { create: [
-        { tipoServicoId: S.mip.id, frequencia: 'Mensal', diaDoMes: 5, enderecos: 'Loja principal', previstas: 36, executadas: 19 },
-        { tipoServicoId: S.desratizacao.id, frequencia: 'Bimestral', diaDoMes: 12, enderecos: 'Loja principal', previstas: 18, executadas: 9 },
+        { tipoServicoId: S.mip.id, frequencia: 'Mensal', diaDoMes: 5, enderecos: 'Loja principal', previstas: 36, executadas: 19, valor: PRECO[S.mip.id] ?? 0 },
+        { tipoServicoId: S.desratizacao.id, frequencia: 'Bimestral', diaDoMes: 12, enderecos: 'Loja principal', previstas: 18, executadas: 9, valor: PRECO[S.desratizacao.id] ?? 0 },
       ] },
     },
   });
@@ -234,18 +241,18 @@ async function main() {
     data: {
       tenantId: T, numero: 'CT-2025-002', clienteId: C.vilaSol.id, gestorId: U.jandouglas, dataVenda: dia(-200), inicio: dia(-190), fim: dia(175),
       renovacao: 'Em negociação', faturamento: 'POR_SERVICO', valorMensal: 89000, situacao: 'Ativo', assinado: true, docPendente: true,
-      plano: { create: [{ tipoServicoId: S.desratizacao.id, frequencia: 'Trimestral', diaDoMes: 8, enderecos: 'Áreas comuns', previstas: 4, executadas: 2 }] },
+      plano: { create: [{ tipoServicoId: S.desratizacao.id, frequencia: 'Trimestral', diaDoMes: 8, enderecos: 'Áreas comuns', previstas: 4, executadas: 2, valor: PRECO[S.desratizacao.id] ?? 0 }] },
     },
   });
 
   // ── Ordens de serviço ──
   let numero = 12690;
   const os = async (d: {
-    cliente: { id: string; enderecos: { id: string; rotaId: string | null }[] }; tipo: { id: string; duracaoMin: number; garantiaMes: number; valorBase: number };
+    cliente: { id: string; enderecos: { id: string; rotaId: string | null }[] }; tipo: { id: string; duracaoMin: number; garantiaMes: number };
     tecnico: string; quando: Date; status?: 'AGENDADO' | 'EM_ANDAMENTO' | 'CONCLUIDO'; forma?: string; contratoId?: string; confirmacao?: 'NAO_CONFIRMADO' | 'CONFIRMADO_MANUAL' | 'CONFIRMADO_EMAIL';
   }) => {
     const concluida = d.status === 'CONCLUIDO';
-    const valor = d.contratoId ? 0 : d.tipo.valorBase;
+    const valor = d.contratoId ? 0 : PRECO[d.tipo.id] ?? 0;
     const forma = d.contratoId ? 'SEM_FATURAMENTO' : d.forma ?? 'PIX';
     const o = await prisma.ordemServico.create({
       data: {

@@ -104,7 +104,12 @@ export default async function rotasClientes(app: FastifyInstance) {
               { nome: { contains: f.q, mode: 'insensitive' as const } },
               { razaoSocial: { contains: f.q, mode: 'insensitive' as const } },
               { numero: { contains: f.q, mode: 'insensitive' as const } },
-              ...(digitos.length >= 3 ? [{ documento: { contains: digitos } }] : []),
+              ...(digitos.length >= 3
+                ? [
+                    { documento: { contains: digitos } },
+                    { telefones: { some: { digitos: { contains: digitos } } } },
+                  ]
+                : []),
             ],
           }
         : {}),
@@ -181,7 +186,7 @@ export default async function rotasClientes(app: FastifyInstance) {
           prospecto: d.prospecto,
           observacoes: d.observacoes,
           enderecos: { create: { ...d.endereco, cep: soDigitos(d.endereco.cep), principal: true } },
-          telefones: { create: d.telefone },
+          telefones: { create: { ...d.telefone, digitos: soDigitos(d.telefone.numero) } },
           contatos: d.contato
             ? { create: { ...d.contato, telefone: d.telefone.numero, paraOS: true } }
             : undefined,

@@ -3,14 +3,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { api, ErroApi } from '../lib/api';
 import type { Endereco, OSDetalhe, Paginado } from '../lib/tipos';
-import { brl, isoLocal } from '../lib/formato';
+import { isoLocal } from '../lib/formato';
 import { CaixaErro, Chip, Modal, useToast } from './ui';
 import NovoClienteModal from './NovoClienteModal';
 import { documento as formatarDoc } from '../lib/formato';
 
 interface ClienteLista { id: string; nome: string; documento: string; enderecos: Endereco[] }
 interface ClienteFicha { id: string; nome: string; enderecos: Endereco[] }
-interface TipoServico { id: string; nome: string; duracaoMin: number; valorBase: number; exigeQR: boolean }
+interface TipoServico { id: string; nome: string; duracaoMin: number; exigeQR: boolean }
 interface Pessoa { id: string; nome: string; papel: string }
 
 export default function AgendarModal({ aberto, aoFechar, inicial }: {
@@ -26,7 +26,7 @@ export default function AgendarModal({ aberto, aoFechar, inicial }: {
   const [cadastrando, setCadastrando] = useState(false);
   const [f, setF] = useState({
     clienteId: inicial?.clienteId ?? '', enderecoId: '', tipoServicoId: '', tecnicoId: inicial?.tecnicoId ?? '',
-    responsavelTecnicoId: '', data: inicial?.data ?? isoLocal(new Date()), hora: '09:00',
+    data: inicial?.data ?? isoLocal(new Date()), hora: '09:00',
     valorReais: '', formaPagamento: 'PIX', parcelas: 1, confirmacao: 'NAO_CONFIRMADO', observacoes: '',
   });
   const mudar = (campo: keyof typeof f, valor: string | number) => setF((x) => ({ ...x, [campo]: valor }));
@@ -63,14 +63,11 @@ export default function AgendarModal({ aberto, aoFechar, inicial }: {
     if (ficha.data) setClienteNome((n) => n || ficha.data.nome);
   }, [ficha.data]);
 
-  const tipo = tipos.data?.find((t) => t.id === f.tipoServicoId);
-
   const salvar = useMutation({
     mutationFn: (ignorarConflito: boolean) => api<OSDetalhe>('/os', {
       metodo: 'POST',
       corpo: {
         clienteId: f.clienteId, enderecoId: f.enderecoId, tipoServicoId: f.tipoServicoId, tecnicoId: f.tecnicoId,
-        responsavelTecnicoId: f.responsavelTecnicoId || undefined,
         dataAgendada: new Date(`${f.data}T${f.hora}:00`).toISOString(),
         valorCentavos: f.valorReais ? Math.round(Number(f.valorReais.replace(',', '.')) * 100) : undefined,
         formaPagamento: f.formaPagamento, parcelas: Number(f.parcelas), confirmacao: f.confirmacao,
@@ -90,8 +87,9 @@ export default function AgendarModal({ aberto, aoFechar, inicial }: {
     && (salvar.error.detalhes as { conflitos?: unknown[] } | undefined)?.conflitos;
 
   const tecnicos = equipe.data?.filter((p) => p.papel === 'TECNICO') ?? [];
-  const rts = equipe.data?.filter((p) => p.papel === 'RT') ?? [];
-  const pronto = f.clienteId && f.enderecoId && f.tipoServicoId && f.tecnicoId && f.data && f.hora;
+  // O catálogo não tem mais preço de tabela: sem valor digitado a API recusa.
+  const pronto = f.clienteId && f.enderecoId && f.tipoServicoId && f.tecnicoId && f.data && f.hora
+    && f.valorReais.trim() !== '' && Number.isFinite(Number(f.valorReais.replace(',', '.')));
 
   return (
     <Modal aberto={aberto} aoFechar={aoFechar} grupo="Agenda" titulo="Novo agendamento" largura="max-w-3xl"
@@ -179,7 +177,7 @@ export default function AgendarModal({ aberto, aoFechar, inicial }: {
               <label className="lbl">Tipo de serviço *</label>
               <select className="fld" value={f.tipoServicoId} onChange={(e) => mudar('tipoServicoId', e.target.value)}>
                 <option value="">— selecione —</option>
-                {tipos.data?.map((t) => <option key={t.id} value={t.id}>{t.nome} · {t.duracaoMin} min · {brl(t.valorBase)}{t.exigeQR ? ' · pontos com QR' : ''}</option>)}
+                {tipos.data?.map((t) => <option key={t.id} value={t.id}>{t.nome} · {t.duracaoMin} min{t.exigeQR ? ' · pontos com QR' : ''}</option>)}
               </select>
             </div>
             <div><label className="lbl">Data *</label><input type="date" className="fld" value={f.data} onChange={(e) => mudar('data', e.target.value)} /></div>
@@ -189,13 +187,6 @@ export default function AgendarModal({ aberto, aoFechar, inicial }: {
               <select className="fld" value={f.tecnicoId} onChange={(e) => mudar('tecnicoId', e.target.value)}>
                 <option value="">— selecione —</option>
                 {tecnicos.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
-              </select>
-            </div>
-            <div className="sm:col-span-3">
-              <label className="lbl">Responsável Técnico (RT)</label>
-              <select className="fld" value={f.responsavelTecnicoId} onChange={(e) => mudar('responsavelTecnicoId', e.target.value)}>
-                <option value="">—</option>
-                {rts.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
               </select>
             </div>
             <div className="sm:col-span-3">
@@ -209,8 +200,9 @@ export default function AgendarModal({ aberto, aoFechar, inicial }: {
           <legend className="mb-3 text-sm font-bold uppercase tracking-wide text-ink-900">3 · Cobrança</legend>
           <div className="grid gap-4 sm:grid-cols-4">
             <div>
-              <label className="lbl">Valor (R$)</label>
-              <input className="fld num" inputMode="decimal" placeholder={tipo ? String(tipo.valorBase / 100) : ''} value={f.valorReais} onChange={(e) => mudar('valorReais', e.target.value)} />
+              <label className="lbl">Valor (R$) *</label>
+              <input className="fld num" inputMode="decimal" placeholder="0,00" value={f.valorReais} onChange={(e) => mudar('valorReais', e.target.value)} />
+              <div className="hint">Combinado com este cliente. Zero = sem cobrança.</div>
             </div>
             <div>
               <label className="lbl">Pagamento</label>

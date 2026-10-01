@@ -34,7 +34,6 @@ const agendarSchema = z.object({
   enderecoId: z.string().min(1),
   tipoServicoId: z.string().min(1),
   tecnicoId: z.string().min(1),
-  responsavelTecnicoId: z.string().optional(),
   contratoId: z.string().optional(),
   dataAgendada: z.coerce.date(),
   duracaoMin: z.number().int().min(15).max(720).optional(),
@@ -138,13 +137,14 @@ export default async function rotasOS(app: FastifyInstance) {
 
     // Todas as referências precisam ser deste tenant. Sem essa checagem,
     // um id de outra empresa passaria direto pela chave estrangeira.
-    const [cliente, endereco, tipo, tecnico] = await Promise.all([
+    const [cliente, endereco, tipo, tecnico, empresa] = await Promise.all([
       prisma.cliente.findFirst({ where: { id: d.clienteId, tenantId: u.tenantId, deletedAt: null } }),
       prisma.endereco.findFirst({ where: { id: d.enderecoId, clienteId: d.clienteId, deletedAt: null } }),
       prisma.tipoServico.findFirst({ where: { id: d.tipoServicoId, tenantId: u.tenantId, ativo: true } }),
       prisma.usuario.findFirst({
         where: { id: d.tecnicoId, tenantId: u.tenantId, papel: 'TECNICO', ativo: true, deletedAt: null },
       }),
+      prisma.tenant.findUniqueOrThrow({ where: { id: u.tenantId }, select: { responsavelTecnicoId: true } }),
     ]);
     if (!cliente) throw ErroNaoEncontrado('Cliente');
     if (!endereco) throw ErroValidacao('O endereço não pertence a este cliente.');
@@ -172,7 +172,10 @@ export default async function rotasOS(app: FastifyInstance) {
     // ou quando quem agendou digitou valor zero de propósito.
     const peloContrato = contrato?.faturamento === 'POR_CONTRATO';
     const semCobranca = d.tipoAgenda !== 'SERVICO' || peloContrato || d.valorCentavos === 0;
-    const valor = semCobranca ? 0 : d.valorCentavos ?? tipo.valorBase;
+    if (!semCobranca && d.valorCentavos === undefined) {
+      throw ErroValidacao('Informe o valor do serviço — o catálogo não tem mais preço de tabela.');
+    }
+    const valor = semCobranca ? 0 : d.valorCentavos ?? 0;
     const forma = semCobranca ? 'SEM_FATURAMENTO' : d.formaPagamento;
 
     const os = await prisma.$transaction(async (tx) => {
@@ -188,7 +191,7 @@ export default async function rotasOS(app: FastifyInstance) {
           tipoServicoId: d.tipoServicoId,
           rotaId: endereco.rotaId,
           tecnicoId: d.tecnicoId,
-          responsavelTecnicoId: d.responsavelTecnicoId,
+          responsavelTecnicoId: empresa.responsavelTecnicoId,
           dataAgendada: d.dataAgendada,
           duracaoMin: duracao,
           garantiaMeses: tipo.garantiaMes,

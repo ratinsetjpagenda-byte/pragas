@@ -30,11 +30,44 @@ export default async function rotasEquipe(app: FastifyInstance) {
 
   app.get('/', admin, async (req) => {
     const u = contexto(req);
-    return prisma.usuario.findMany({
-      where: { tenantId: u.tenantId, deletedAt: null },
-      select: semSegredos,
-      orderBy: [{ papel: 'asc' }, { nome: 'asc' }],
+    const [itens, empresa] = await Promise.all([
+      prisma.usuario.findMany({
+        where: { tenantId: u.tenantId, deletedAt: null },
+        select: semSegredos,
+        orderBy: [{ papel: 'asc' }, { nome: 'asc' }],
+      }),
+      prisma.tenant.findUniqueOrThrow({ where: { id: u.tenantId }, select: { responsavelTecnicoId: true } }),
+    ]);
+    return { itens, responsavelTecnicoId: empresa.responsavelTecnicoId };
+  });
+
+  /**
+   * Define o Responsável Técnico da empresa.
+   *
+   * A Ratinset tem um RT só, então ele deixou de ser escolhido a cada OS
+   * (reunião de 01/10): fica definido aqui e entra sozinho em toda ordem nova.
+   */
+  app.put('/responsavel-tecnico', admin, async (req) => {
+    const u = contexto(req);
+    const { usuarioId } = z.object({ usuarioId: z.string().min(1).nullable() }).parse(req.body);
+
+    if (usuarioId) {
+      const rt = await prisma.usuario.findFirst({
+        where: { id: usuarioId, tenantId: u.tenantId, papel: 'RT', ativo: true, deletedAt: null },
+      });
+      if (!rt) throw ErroRegra('O Responsável Técnico precisa ser alguém ativo com o papel RT.');
+    }
+
+    const antes = await prisma.tenant.findUniqueOrThrow({
+      where: { id: u.tenantId }, select: { responsavelTecnicoId: true },
     });
+    const depois = await prisma.tenant.update({
+      where: { id: u.tenantId },
+      data: { responsavelTecnicoId: usuarioId },
+      select: { responsavelTecnicoId: true },
+    });
+    await auditar(req, { acao: 'empresa.definir_rt', entidade: 'Tenant', entidadeId: u.tenantId, antes, depois });
+    return depois;
   });
 
   const usuarioSchema = z.object({

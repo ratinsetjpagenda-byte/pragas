@@ -45,7 +45,6 @@ export default async function rotasCatalogo(app: FastifyInstance) {
     ramo: z.string().min(2).max(60),
     duracaoMin: z.number().int().min(15).max(720),
     garantiaMes: z.number().int().min(0).max(120),
-    valorBase: z.number().int().min(0),
     exigeQR: z.boolean().default(false),
   });
   app.post('/tipos-servico', { preHandler: [gestao] }, async (req, rep) => {

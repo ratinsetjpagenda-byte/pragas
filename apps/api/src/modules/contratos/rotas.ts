@@ -175,7 +175,7 @@ export default async function rotasContratos(app: FastifyInstance) {
             tecnicoId: tecnico.id, dataAgendada: data, duracaoMin: item.tipoServico.duracaoMin,
             garantiaMeses: item.tipoServico.garantiaMes, confirmacao: 'CONFIRMADO_EMAIL',
             // Faturado pelo contrato: a OS não gera cobrança própria, a mensalidade cobre.
-            valor: c.faturamento === 'POR_SERVICO' ? item.tipoServico.valorBase : 0,
+            valor: c.faturamento === 'POR_SERVICO' ? item.valor : 0,
             formaPagamento: c.faturamento === 'POR_SERVICO' ? 'BOLETO' : 'SEM_FATURAMENTO',
           },
         });
