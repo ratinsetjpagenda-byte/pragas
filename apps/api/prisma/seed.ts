@@ -56,16 +56,6 @@ async function main() {
   await prisma.tenant.update({ where: { id: T }, data: { responsavelTecnicoId: U.alvaro } });
   const tecnicos = ['damiao', 'gildivan', 'gilson', 'marcio', 'telles'];
 
-  // ── Centros de estoque: depósito + um veículo por técnico ──
-  const deposito = await prisma.centroEstoque.create({ data: { tenantId: T, nome: 'Depósito central', tipo: 'DEPOSITO' } });
-  const veiculo: Record<string, string> = {};
-  for (const k of tecnicos) {
-    const c = await prisma.centroEstoque.create({
-      data: { tenantId: T, nome: `Veículo — ${k[0]!.toUpperCase()}${k.slice(1)}`, tipo: 'VEICULO', responsavelId: U[k]! },
-    });
-    veiculo[k] = c.id;
-  }
-
   // ── Rotas ──
   const rotas = {
     norte: await prisma.rota.create({ data: { tenantId: T, nome: 'Rota Litoral Norte', bairros: 'Manaíra, Tambaú, Cabo Branco, Bessa' } }),
@@ -74,96 +64,20 @@ async function main() {
   };
 
   // ── Tipos de serviço (exigeQR = pontos fixos instalados no cliente) ──
-  // O preço saiu do catálogo (reunião de 01/10): aqui ele só alimenta os
-  // valores das OS e dos contratos de exemplo.
-  const PRECO: Record<string, number> = {};
-  const ts = async (nome: string, ramo: string, duracaoMin: number, garantiaMes: number, reais: number, exigeQR = false) => {
-    const t = await prisma.tipoServico.create({ data: { tenantId: T, nome, ramo, duracaoMin, garantiaMes, exigeQR } });
-    PRECO[t.id] = reais * 100;
-    return t;
-  };
+  const ts = (nome: string, ramo: string, duracaoMin: number, garantiaMes: number, exigeQR = false) =>
+    prisma.tipoServico.create({ data: { tenantId: T, nome, ramo, duracaoMin, garantiaMes, exigeQR } });
   const S = {
-    dedetizacao: await ts('Dedetização geral', 'Controle de pragas', 90, 6, 380),
-    desratizacao: await ts('Desratização', 'Controle de pragas', 120, 3, 540, true),
-    descupinizacao: await ts('Descupinização', 'Controle de pragas', 240, 60, 1250),
-    baratas: await ts('Controle de baratas', 'Controle de pragas', 60, 6, 420),
-    caixaAgua: await ts("Limpeza de caixa d'água", 'Higienização', 90, 6, 320),
-    sanitizacao: await ts('Sanitização', 'Higienização', 60, 3, 300),
-    mip: await ts('Manejo Integrado (MIP)', 'Monitoramento', 75, 1, 650, true),
+    dedetizacao: await ts('Dedetização geral', 'Controle de pragas', 90, 6),
+    desratizacao: await ts('Desratização', 'Controle de pragas', 120, 3, true),
+    descupinizacao: await ts('Descupinização', 'Controle de pragas', 240, 60),
+    baratas: await ts('Controle de baratas', 'Controle de pragas', 60, 6),
+    caixaAgua: await ts("Limpeza de caixa d'água", 'Higienização', 90, 6),
+    sanitizacao: await ts('Sanitização', 'Higienização', 60, 3),
+    mip: await ts('Manejo Integrado (MIP)', 'Monitoramento', 75, 1, true),
   };
 
   for (const nome of ['Baratas', 'Ratos e camundongos', 'Cupins de solo', 'Cupins de madeira seca', 'Formigas', 'Moscas', 'Mosquitos (Aedes)', 'Escorpiões', 'Aranhas', 'Traças', 'Pombos']) {
     await prisma.praga.create({ data: { tenantId: T, nome } });
-  }
-
-  // ── Produtos. exigeQR = produto controlado: técnico escaneia o QR do lote no local ──
-  const prod = async (d: {
-    nome: string; pa: string; fab: string; grupo: string; reg: string; dose: string; dil: string; un: string; min: number; qr?: boolean;
-  }) =>
-    prisma.produto.create({
-      data: {
-        tenantId: T, nome: d.nome, principioAtivo: d.pa, fabricante: d.fab, grupoQuimico: d.grupo,
-        registroMS: d.reg, dosePadrao: d.dose, diluentePadrao: d.dil, unidade: d.un,
-        estoqueMinimo: d.min * 100, exigeQR: d.qr ?? false,
-      },
-    });
-  const P = {
-    cielo: await prod({ nome: 'Cielo SC 480', pa: 'Imidacloprido 48%', fab: 'Bayer', grupo: 'Neonicotinoide', reg: 'MS 3.0234.0012', dose: '10 ml/L', dil: 'Água potável', un: 'L', min: 5 }),
-    racumin: await prod({ nome: 'Racumin Pasta', pa: 'Cumatetralil 0,0375%', fab: 'Bayer', grupo: 'Anticoagulante cumarínico', reg: 'MS 3.0234.0088', dose: '20 g/ponto', dil: 'Não se aplica', un: 'kg', min: 10, qr: true }),
-    premise: await prod({ nome: 'Premise 200 SC', pa: 'Imidacloprido 20%', fab: 'Bayer', grupo: 'Neonicotinoide', reg: 'MS 3.0234.0101', dose: '25 ml/L', dil: 'Água potável', un: 'L', min: 6, qr: true }),
-    maxforce: await prod({ nome: 'Maxforce Gel', pa: 'Fipronil 0,05%', fab: 'Bayer', grupo: 'Fenilpirazol', reg: 'MS 3.0234.0055', dose: '0,5 g/ponto', dil: 'Não se aplica', un: 'un', min: 15 }),
-    quatermon: await prod({ nome: 'Quatermon 5G', pa: 'Quaternário de amônio', fab: 'Chemotécnica', grupo: 'Quaternário de amônio', reg: 'ANVISA 30112', dose: '20 ml/L', dil: 'Água potável', un: 'L', min: 10 }),
-  };
-
-  const lote = async (produtoId: string, codigo: string, mesesValidade: number, nf: string) =>
-    prisma.lote.create({
-      data: {
-        tenantId: T, produtoId, codigo, notaFiscal: nf,
-        codigoQR: `RAT-LT-${codigo.replace(/[^A-Za-z0-9]/g, '').toUpperCase()}`,
-        fabricacao: dia(-60), validade: dia(mesesValidade * 30),
-      },
-    });
-  const L = {
-    cielo: await lote(P.cielo.id, 'CL-2609A', 18, 'NF 44120'),
-    racumin: await lote(P.racumin.id, 'RC-2551B', 12, 'NF 43880'),
-    premise: await lote(P.premise.id, 'PR-2588D', 2, 'NF 43110'), // vence em ~60 dias: aparece no alerta
-    maxforce: await lote(P.maxforce.id, 'MX-2612C', 20, 'NF 44560'),
-    quatermon: await lote(P.quatermon.id, 'QT-2604F', 14, 'NF 44210'),
-  };
-
-  // Entradas no depósito e abastecimento dos veículos (em centésimos: 10 L = 1000).
-  const entrada = async (produtoId: string, loteId: string, qtd: number, nf: string) => {
-    await prisma.estoqueSaldo.create({ data: { tenantId: T, centroId: deposito.id, produtoId, loteId, quantidade: qtd * 100 } });
-    await prisma.movimentoEstoque.create({
-      data: { tenantId: T, tipo: 'ENTRADA', produtoId, loteId, quantidade: qtd * 100, destinoId: deposito.id, documento: nf, usuarioId: U.divaldo },
-    });
-  };
-  await entrada(P.cielo.id, L.cielo.id, 20, 'NF 44120');
-  await entrada(P.racumin.id, L.racumin.id, 30, 'NF 43880');
-  await entrada(P.premise.id, L.premise.id, 12, 'NF 43110');
-  await entrada(P.maxforce.id, L.maxforce.id, 60, 'NF 44560');
-  await entrada(P.quatermon.id, L.quatermon.id, 25, 'NF 44210');
-
-  const abastecer = async (k: string, produtoId: string, loteId: string, qtd: number) => {
-    await prisma.estoqueSaldo.update({
-      where: { centroId_produtoId_loteId: { centroId: deposito.id, produtoId, loteId } },
-      data: { quantidade: { decrement: qtd * 100 } },
-    });
-    await prisma.estoqueSaldo.create({ data: { tenantId: T, centroId: veiculo[k]!, produtoId, loteId, quantidade: qtd * 100 } });
-    await prisma.movimentoEstoque.create({
-      data: { tenantId: T, tipo: 'TRANSFERENCIA', produtoId, loteId, quantidade: qtd * 100, origemId: deposito.id, destinoId: veiculo[k]!, usuarioId: U.jandouglas },
-    });
-  };
-  for (const k of tecnicos) {
-    await abastecer(k, P.cielo.id, L.cielo.id, 3);
-    await abastecer(k, P.racumin.id, L.racumin.id, 4);
-    await abastecer(k, P.maxforce.id, L.maxforce.id, 8);
-  }
-  await abastecer('gilson', P.premise.id, L.premise.id, 4);
-  await abastecer('telles', P.quatermon.id, L.quatermon.id, 5);
-
-  for (const [nome, tipo, pat] of [['Pulverizador costal Jacto 20L', 'Pulverizador', 'PAT-0012'], ['Termonebulizador Swingfox', 'Nebulizador', 'PAT-0031'], ['Atomizador motorizado STIHL', 'Atomizador', 'PAT-0055']] as const) {
-    await prisma.equipamento.create({ data: { tenantId: T, nome, tipo, patrimonio: pat, ultimaManut: dia(-60), proximaManut: dia(120) } });
   }
 
   // ── Clientes (coordenadas reais dos bairros de João Pessoa) ──
@@ -230,18 +144,18 @@ async function main() {
   const ctRede = await prisma.contrato.create({
     data: {
       tenantId: T, numero: 'CT-2024-001', clienteId: C.redeNorte.id, gestorId: U.jandouglas, dataVenda: dia(-600), inicio: dia(-590), fim: dia(500),
-      renovacao: 'Automática (12m)', faturamento: 'POR_CONTRATO', valorMensal: 240000, situacao: 'Ativo', assinado: true,
+      renovacao: 'Automática (12m)', situacao: 'Ativo', assinado: true,
       plano: { create: [
-        { tipoServicoId: S.mip.id, frequencia: 'Mensal', diaDoMes: 5, enderecos: 'Loja principal', previstas: 36, executadas: 19, valor: PRECO[S.mip.id] ?? 0 },
-        { tipoServicoId: S.desratizacao.id, frequencia: 'Bimestral', diaDoMes: 12, enderecos: 'Loja principal', previstas: 18, executadas: 9, valor: PRECO[S.desratizacao.id] ?? 0 },
+        { tipoServicoId: S.mip.id, frequencia: 'Mensal', diaDoMes: 5, enderecos: 'Loja principal', previstas: 36, executadas: 19 },
+        { tipoServicoId: S.desratizacao.id, frequencia: 'Bimestral', diaDoMes: 12, enderecos: 'Loja principal', previstas: 18, executadas: 9 },
       ] },
     },
   });
   await prisma.contrato.create({
     data: {
       tenantId: T, numero: 'CT-2025-002', clienteId: C.vilaSol.id, gestorId: U.jandouglas, dataVenda: dia(-200), inicio: dia(-190), fim: dia(175),
-      renovacao: 'Em negociação', faturamento: 'POR_SERVICO', valorMensal: 89000, situacao: 'Ativo', assinado: true, docPendente: true,
-      plano: { create: [{ tipoServicoId: S.desratizacao.id, frequencia: 'Trimestral', diaDoMes: 8, enderecos: 'Áreas comuns', previstas: 4, executadas: 2, valor: PRECO[S.desratizacao.id] ?? 0 }] },
+      renovacao: 'Em negociação', situacao: 'Ativo', assinado: true, docPendente: true,
+      plano: { create: [{ tipoServicoId: S.desratizacao.id, frequencia: 'Trimestral', diaDoMes: 8, enderecos: 'Áreas comuns', previstas: 4, executadas: 2 }] },
     },
   });
 
@@ -249,56 +163,43 @@ async function main() {
   let numero = 12690;
   const os = async (d: {
     cliente: { id: string; enderecos: { id: string; rotaId: string | null }[] }; tipo: { id: string; duracaoMin: number; garantiaMes: number };
-    tecnico: string; quando: Date; status?: 'AGENDADO' | 'EM_ANDAMENTO' | 'CONCLUIDO'; forma?: string; contratoId?: string; confirmacao?: 'NAO_CONFIRMADO' | 'CONFIRMADO_MANUAL' | 'CONFIRMADO_EMAIL';
+    tecnico: string; quando: Date; status?: 'AGENDADO' | 'EM_ANDAMENTO' | 'CONCLUIDO'; contratoId?: string; confirmacao?: 'NAO_CONFIRMADO' | 'CONFIRMADO_MANUAL' | 'CONFIRMADO_EMAIL';
   }) => {
     const concluida = d.status === 'CONCLUIDO';
-    const valor = d.contratoId ? 0 : PRECO[d.tipo.id] ?? 0;
-    const forma = d.contratoId ? 'SEM_FATURAMENTO' : d.forma ?? 'PIX';
-    const o = await prisma.ordemServico.create({
+    return prisma.ordemServico.create({
       data: {
         tenantId: T, numero: ++numero, clienteId: d.cliente.id, enderecoId: d.cliente.enderecos[0]!.id, rotaId: d.cliente.enderecos[0]!.rotaId,
         tipoServicoId: d.tipo.id, tecnicoId: U[d.tecnico]!, responsavelTecnicoId: U.alvaro, contratoId: d.contratoId,
         dataAgendada: d.quando, duracaoMin: d.tipo.duracaoMin, garantiaMeses: d.tipo.garantiaMes,
         status: d.status ?? 'AGENDADO', execucao: concluida ? 'EXECUTADO' : 'PENDENTE',
         confirmacao: d.confirmacao ?? (concluida ? 'CONFIRMADO_MANUAL' : 'NAO_CONFIRMADO'),
-        valor, formaPagamento: forma,
         checkinEm: d.status && d.status !== 'AGENDADO' ? new Date(d.quando.getTime() + 3 * 60000) : null,
         checkoutEm: concluida ? new Date(d.quando.getTime() + d.tipo.duracaoMin * 60000) : null,
         assinaturaNome: concluida ? 'Responsável no local' : null, assinaturaEm: concluida ? d.quando : null,
         npsNota: concluida ? 9 : null,
       },
     });
-    if (valor > 0) {
-      await prisma.parcela.create({
-        data: {
-          tenantId: T, ordemId: o.id, clienteId: d.cliente.id, vencimento: d.quando, valor, forma,
-          estado: concluida && forma === 'PIX' ? 'PAGO' : 'A_VENCER', pagoEm: concluida && forma === 'PIX' ? d.quando : null,
-          asaasId: forma === 'BOLETO' ? `pay_${o.numero}` : null,
-        },
-      });
-    }
-    return o;
   };
 
   // Histórico
   await os({ cliente: C.mare, tipo: S.baratas, tecnico: 'damiao', quando: dia(-92, 15), status: 'CONCLUIDO' });
   await os({ cliente: C.mare, tipo: S.dedetizacao, tecnico: 'damiao', quando: dia(-30, 15), status: 'CONCLUIDO' });
-  await os({ cliente: C.ana, tipo: S.descupinizacao, tecnico: 'gilson', quando: dia(-20, 9), status: 'CONCLUIDO', forma: 'BOLETO' });
+  await os({ cliente: C.ana, tipo: S.descupinizacao, tecnico: 'gilson', quando: dia(-20, 9), status: 'CONCLUIDO' });
   await os({ cliente: C.padaria, tipo: S.sanitizacao, tecnico: 'telles', quando: dia(-3, 15, 30), status: 'CONCLUIDO' });
 
   // Hoje
-  await os({ cliente: C.colegio, tipo: S.dedetizacao, tecnico: 'damiao', quando: dia(0, 8), status: 'CONCLUIDO', forma: 'BOLETO' });
+  await os({ cliente: C.colegio, tipo: S.dedetizacao, tecnico: 'damiao', quando: dia(0, 8), status: 'CONCLUIDO' });
   await os({ cliente: C.mare, tipo: S.baratas, tecnico: 'damiao', quando: dia(0, 15, 30), confirmacao: 'CONFIRMADO_MANUAL' });
   await os({ cliente: C.redeNorte, tipo: S.desratizacao, tecnico: 'gilson', quando: dia(0, 11), contratoId: ctRede.id, confirmacao: 'CONFIRMADO_EMAIL' });
   await os({ cliente: C.ana, tipo: S.dedetizacao, tecnico: 'damiao', quando: dia(0, 13, 30) });
-  await os({ cliente: C.pousada, tipo: S.dedetizacao, tecnico: 'telles', quando: dia(0, 14), forma: 'BOLETO' });
-  await os({ cliente: C.vilaSol, tipo: S.desratizacao, tecnico: 'gildivan', quando: dia(0, 16), forma: 'BOLETO', confirmacao: 'CONFIRMADO_EMAIL' });
+  await os({ cliente: C.pousada, tipo: S.dedetizacao, tecnico: 'telles', quando: dia(0, 14) });
+  await os({ cliente: C.vilaSol, tipo: S.desratizacao, tecnico: 'gildivan', quando: dia(0, 16), confirmacao: 'CONFIRMADO_EMAIL' });
 
   // Próximos dias
   await os({ cliente: C.redeNorte, tipo: S.mip, tecnico: 'marcio', quando: dia(1, 8), contratoId: ctRede.id, confirmacao: 'CONFIRMADO_EMAIL' });
   await os({ cliente: C.padaria, tipo: S.sanitizacao, tecnico: 'telles', quando: dia(1, 10, 30) });
-  await os({ cliente: C.ana, tipo: S.descupinizacao, tecnico: 'gilson', quando: dia(2, 9), forma: 'BOLETO' });
-  await os({ cliente: C.colegio, tipo: S.caixaAgua, tecnico: 'telles', quando: dia(3, 8, 30), forma: 'BOLETO' });
+  await os({ cliente: C.ana, tipo: S.descupinizacao, tecnico: 'gilson', quando: dia(2, 9) });
+  await os({ cliente: C.colegio, tipo: S.caixaAgua, tecnico: 'telles', quando: dia(3, 8, 30) });
 
   // ══════════════════════════════════════════════════════════════════
   //  VOLUME PARA DEMONSTRAÇÃO
@@ -316,101 +217,6 @@ async function main() {
   const pragaId = new Map(
     (await prisma.praga.findMany({ where: { tenantId: T } })).map((p) => [p.nome, p.id]),
   );
-  const equipId = new Map(
-    (await prisma.equipamento.findMany({ where: { tenantId: T } })).map((e) => [e.nome, e.id]),
-  );
-
-  // ── Reposição do depósito e dos veículos ──────────────────────────
-  // Precisa vir antes do histórico: cada OS concluída abaixo dá baixa de
-  // verdade no veículo do técnico, e o saldo tem que existir para sair.
-  const repor = async (produtoId: string, loteId: string, qtd: number, nf: string, quando: Date) => {
-    await prisma.estoqueSaldo.upsert({
-      where: { centroId_produtoId_loteId: { centroId: deposito.id, produtoId, loteId } },
-      create: { tenantId: T, centroId: deposito.id, produtoId, loteId, quantidade: qtd * 100 },
-      update: { quantidade: { increment: qtd * 100 } },
-    });
-    await prisma.movimentoEstoque.create({
-      data: { tenantId: T, tipo: 'ENTRADA', produtoId, loteId, quantidade: qtd * 100, destinoId: deposito.id, documento: nf, usuarioId: U.divaldo, criadoEm: quando },
-    });
-  };
-  const levar = async (k: string, produtoId: string, loteId: string, qtd: number, quando: Date) => {
-    await prisma.estoqueSaldo.update({
-      where: { centroId_produtoId_loteId: { centroId: deposito.id, produtoId, loteId } },
-      data: { quantidade: { decrement: qtd * 100 } },
-    });
-    await prisma.estoqueSaldo.upsert({
-      where: { centroId_produtoId_loteId: { centroId: veiculo[k]!, produtoId, loteId } },
-      create: { tenantId: T, centroId: veiculo[k]!, produtoId, loteId, quantidade: qtd * 100 },
-      update: { quantidade: { increment: qtd * 100 } },
-    });
-    await prisma.movimentoEstoque.create({
-      data: { tenantId: T, tipo: 'TRANSFERENCIA', produtoId, loteId, quantidade: qtd * 100, origemId: deposito.id, destinoId: veiculo[k]!, usuarioId: U.jandouglas, criadoEm: quando },
-    });
-  };
-
-  await repor(P.cielo.id, L.cielo.id, 180, 'NF 45010', dia(-170));
-  await repor(P.racumin.id, L.racumin.id, 140, 'NF 45011', dia(-170));
-  await repor(P.maxforce.id, L.maxforce.id, 450, 'NF 45012', dia(-168));
-  await repor(P.premise.id, L.premise.id, 70, 'NF 45013', dia(-120));
-  await repor(P.quatermon.id, L.quatermon.id, 90, 'NF 45014', dia(-120));
-  for (const k of tecnicos) {
-    await levar(k, P.cielo.id, L.cielo.id, 28, dia(-165));
-    await levar(k, P.racumin.id, L.racumin.id, 22, dia(-165));
-    await levar(k, P.maxforce.id, L.maxforce.id, 75, dia(-165));
-  }
-  // Premise e Quatermon em todos os veículos: sem isso o consumo histórico
-  // de um técnico que não carrega o produto não teria de onde sair.
-  for (const k of tecnicos) {
-    await levar(k, P.premise.id, L.premise.id, 10, dia(-110));
-    await levar(k, P.quatermon.id, L.quatermon.id, 13, dia(-110));
-  }
-
-  // ── Produto abaixo do mínimo e lote vencido: os dois alertas do painel ──
-  const klerat = await prod({
-    nome: 'Klerat Blocos Parafinados', pa: 'Brodifacum 0,005%', fab: 'Syngenta',
-    grupo: 'Anticoagulante cumarínico', reg: 'MS 3.1234.0077', dose: '1 bloco por ponto',
-    dil: 'Não se aplica', un: 'kg', min: 20, qr: true,
-  });
-  const loteKlerat = await lote(klerat.id, 'KL-2571E', 10, 'NF 44890');
-  await entrada(klerat.id, loteKlerat.id, 8, 'NF 44890'); // 8 kg contra mínimo de 20 → alerta
-
-  // Lote do Cielo que já venceu, com sobra no depósito: aparece como "vencido".
-  const loteVelho = await lote(P.cielo.id, 'CL-2498Z', -1, 'NF 42010');
-  await entrada(P.cielo.id, loteVelho.id, 6, 'NF 42010');
-  await prisma.estoqueSaldo.update({
-    where: { centroId_produtoId_loteId: { centroId: deposito.id, produtoId: P.cielo.id, loteId: loteVelho.id } },
-    data: { quantidade: { decrement: 200 } },
-  });
-  await prisma.movimentoEstoque.create({
-    data: {
-      tenantId: T, tipo: 'DESCARTE', produtoId: P.cielo.id, loteId: loteVelho.id, quantidade: 200,
-      origemId: deposito.id, usuarioId: U.alvaro, criadoEm: dia(-8),
-      observacao: 'Frasco vencido inutilizado conforme procedimento. Lacre e descarte testemunhados pelo RT.',
-    },
-  });
-
-  // Ajuste de inventário: a contagem física não fechou. Exige motivo.
-  await prisma.estoqueSaldo.update({
-    where: { centroId_produtoId_loteId: { centroId: veiculo.damiao!, produtoId: P.maxforce.id, loteId: L.maxforce.id } },
-    data: { quantidade: { decrement: 300 } },
-  });
-  await prisma.movimentoEstoque.create({
-    data: {
-      tenantId: T, tipo: 'AJUSTE', produtoId: P.maxforce.id, loteId: L.maxforce.id, quantidade: 300,
-      origemId: veiculo.damiao!, usuarioId: U.divaldo, documento: 'INV-2026-03', criadoEm: dia(-15),
-      observacao: 'Contagem física do veículo: 3 bisnagas a menos que o sistema. Ajuste aprovado pela administração.',
-    },
-  });
-
-  for (const [nome, tipo, pat, prox] of [
-    ['Pulverizador costal Guarany 20L', 'Pulverizador', 'PAT-0067', -10], // manutenção vencida
-    ['Polvilhadeira manual', 'Polvilhadeira', 'PAT-0072', 95],
-    ['Termonebulizador IGEBA TF-35', 'Nebulizador', 'PAT-0080', 40],
-  ] as const) {
-    await prisma.equipamento.create({
-      data: { tenantId: T, nome, tipo, patrimonio: pat, ultimaManut: dia(-200), proximaManut: dia(prox) },
-    });
-  }
 
   // ── Mais clientes ─────────────────────────────────────────────────
   const C2 = {
@@ -457,38 +263,27 @@ async function main() {
   await ponto(C2.boiforte, 'AL-01', 'Armadilha luminosa', 'Sala de corte');
 
   // ── Assinatura do cliente ─────────────────────────────────────────
-  // O traço desenhado no celular é um data URL; aqui ele é sintético, só
-  // para as telas não ficarem vazias no histórico.
-  const TRACOS = [
-    'M10 58 C 26 20 34 18 38 40 C 42 62 50 64 58 42 C 64 24 72 26 74 46 C 76 64 86 62 96 40 C 104 22 118 26 120 48 C 122 66 132 60 144 36 C 152 20 164 24 168 44 C 172 62 182 58 196 34 C 206 18 220 22 222 42 C 224 60 236 56 250 32 C 258 18 272 24 276 44 C 280 62 292 54 306 30',
-    'M14 54 C 14 24 30 14 42 24 C 54 34 44 56 28 58 C 16 59 12 48 20 40 C 40 22 70 20 92 36 C 106 46 100 60 88 58 C 78 56 80 42 94 34 C 120 20 150 24 166 40 C 178 52 170 62 158 58 C 148 54 154 40 170 32 C 196 20 232 26 248 42 C 258 52 252 62 242 58 C 234 54 240 42 256 34 C 274 25 292 28 304 38',
-    'M12 56 L 26 20 L 38 56 L 50 22 L 60 54 C 70 30 84 26 90 44 C 96 62 108 58 118 36 C 126 20 140 24 144 44 L 152 24 L 164 52 L 176 22 L 186 50 C 196 28 212 26 218 44 C 224 62 238 56 250 34 C 260 18 276 24 280 44 L 292 26 L 302 48',
+  // O traço desenhado no celular, em PNG — o mesmo formato que
+  // POST /os/:id/assinatura aceita. Em SVG a tela mostraria, mas o dado
+  // ficaria diferente de tudo que a API é capaz de gravar.
+  const RUBRICAS = [
+    'iVBORw0KGgoAAAANSUhEUgAAAUAAAABQCAYAAABoMayFAAAB2ElEQVR42u3dzY3CMBAG0HRBAdRBb+48XDijKIrt+XlP4rxgTz7PhOzucQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8vN6f86HXsJpAl8D7+7LSQLvgE4ZAlNAbs0ZZYzLBaldtcSucRtafSdtD2gTC/WIKFMCC0AHtdgxriirw6S4IHcw7XuquQ3EJaDJ1etl+JoJPEHI7hIKFsK4we4EVuUgUYuEx13ukbfhV/jyCL8deZn3fCq3gJl0oRt1g3lF3VBnZ7XjMgBi6WwRfncfIuFhsTUcq3aAvsASh8DPyI/gCBKED2ci77eJTfL6tN/ILP998Y811hEZe3SA6PrcESi2qC1tn4jeLBKHwQ7es67N+7vehG/TIkSCsWnxWx+Myxl1rK/zQDepS3B/ssjjKRgjqTARhx0Vx6gpC6yEIW57Gws8NfsEnCO0LQsBF5nC2R7j/5XOqS3uGzsjvqApCe4gg9FdKBKGuEOOHi8QhbZ9pFyYuCPWp22d3oQ2dAEn+ybxAJN+Jq8iZEIbqhflFNvufdStkHgxDdcWWIjtXBSzqVI2x/DEFoUfWerVy7A5EYwi7Oka1h8dVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgqS+ug7olP65jjQAAAABJRU5ErkJggg==',
+    'iVBORw0KGgoAAAANSUhEUgAAAUAAAABQCAYAAABoMayFAAABzklEQVR42u3d25XCMAwFwHRBAdRBb+rcNMCHgfgha+acfO+i2BfZya6vCwAAAAAAAAAAAAAAAAAAAAAAAAAAONbj+Wq9l2oBJcKu8wpVBSqFnjD8UORQJCgXerXm+ciiGbYwd34ObHSawPMNArutwNqsfBB6ukPYYr4uCOA49hvkjg86++eB4GP6nsHIQHT3MG/NjSNffhSEIPiWBYvfGVJtUYUq/R8iIbxB11fq0bjPBSnDT9dX+QmRIKRq86JCHo373Oj6+CoEQg0EITnHr+r8WDzLB3XBkrdiAIZBpSvGkhcDTDeIJS86QoMO4YeBZwCy3xexJS+CEF0fCEKEH3h1Bq+4gI4Qr7iAU+6w5IUjD5vBkheynpmiK9T1GRc4TsCgNy50fQhCYWjJC8LQxHBOB9grFIrO6QCdoSW0f6gBwnDsJTx1fSAQhaejJhAUTTCeX0t/G84RDwdM9pxhKfjQpRW83L9cS0ZP6RFwwnHpONh8RWKfT9DVCQV12Kpmsep3kwiCzua4Olbb+9XtmaACTu1LbakIPRPO4Mh0r9TFmObGwaOCue6hGqkRHuWXvbeqAiYJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADd3vY82nmXSiTKAAAAAElFTkSuQmCC',
+    'iVBORw0KGgoAAAANSUhEUgAAAUAAAABQCAYAAABoMayFAAABn0lEQVR42u3dgRWDIAwFwG7RATpHd8vmtiuIIiS5e88FYviAVfp6AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAj3p/vvG/jtFLBYHyQXfyChUHdgm/Y+XlDgBtA1AYAtsF4OKAtU0m++JAD3O9qVSMIs/CBSLjDadaFPgBUC9zbWWoUqwMvru3y+4EQ42pUjwQfOFRDzs3qucq3B18kTV0EYQwtBrrEMQUD0JVIkvPCEJmzeYaRo+kmiw9J+T2plEhfZGtLwQhgpBZq77wShhCEPdfENJwIIQK9Vr1Nfx8VI8bFHW2Qlj1e7kaAwQrfWGILZLgcz/XH9k14QAJuzIDBxNZncONhaJng5i8hKEjxAwoTFjdAnHWttmdNLhMUjgPFN8VCz78VxEGnsMLgCpnxgk+q3AQhIIPEITqCviDJr/wAQawugHbvkyqRmoE3qovPtBH3vDXQdD3E6No+klV6BYQhClWRE70AHY4K+1I9kG80ANqHksk8ICugSjsgLLBKOAAAAAAAAAAAAAAAAAAAAAAAAAAAADgjB8+vTlclO6ojgAAAABJRU5ErkJggg==',
   ];
-  const assinatura = (i: number) => {
-    const svg =
-      `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="80" viewBox="0 0 320 80">` +
-      `<path d="${TRACOS[i % TRACOS.length]}" fill="none" stroke="#17233d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-    return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
-  };
+  const assinatura = (i: number) => `data:image/png;base64,${RUBRICAS[i % RUBRICAS.length]}`;
 
   // ── Conclusão completa de uma OS ──────────────────────────────────
-  // Sem isto, a OS concluída fica vazia por dentro: a ficha mostra
-  // "nenhum produto lançado" e nenhum ponto lido numa ordem fechada, que
-  // é justamente a tela que prova o serviço.
+  // Sem isto, a OS concluída fica vazia por dentro: nenhum ponto lido e
+  // nenhuma assinatura numa ordem fechada, que é justamente a tela que
+  // prova o serviço.
   const CONDICOES = ['Intacta', 'Consumo parcial', 'Consumo total', 'Intacta', 'Violada', 'Intacta'] as const;
   const ACOES = ['Nenhuma', 'Reposição de isca', 'Reposição de isca', 'Limpeza', 'Substituição', 'Nenhuma'] as const;
 
   let seqConcl = 0;
   const concluir = async (
     o: { id: string; enderecoId: string; dataAgendada: Date; duracaoMin: number },
-    d: {
-      tecnico: string;
-      itens: { produtoId: string; loteId: string; qtd: number; dose?: string; dil?: string; equip?: string }[];
-      pragas: string[];
-      pessoa: string;
-      nps?: number;
-      verificacoes?: string;
-    },
+    d: { pragas: string[]; pessoa: string; nps?: number; verificacoes?: string },
   ) => {
     const i = seqConcl++;
     const fim = new Date(o.dataAgendada.getTime() + o.duracaoMin * 60_000);
@@ -501,34 +296,6 @@ async function main() {
       lng: (end.lng ?? 0) + (n % 3) * 0.00021 - 0.00021,
       dist: 25 + ((n * 37) % 120),
     });
-
-    for (const it of d.itens) {
-      const produto = await prisma.produto.findUniqueOrThrow({ where: { id: it.produtoId } });
-      const g = perto(i + 1);
-      const baixou = await prisma.estoqueSaldo.updateMany({
-        where: { centroId: veiculo[d.tecnico]!, produtoId: it.produtoId, loteId: it.loteId, quantidade: { gte: it.qtd } },
-        data: { quantidade: { decrement: it.qtd } },
-      });
-      if (baixou.count === 0) continue; // saldo acabou: não inventa estoque negativo
-      await prisma.oSProduto.create({
-        data: {
-          ordemId: o.id, produtoId: it.produtoId, loteId: it.loteId, quantidade: it.qtd,
-          dose: it.dose ?? produto.dosePadrao, diluente: it.dil ?? produto.diluentePadrao,
-          equipamentoId: it.equip ? equipId.get(it.equip) ?? null : null,
-          criadoEm: fim,
-          // Produto controlado: o QR do lote foi lido no local.
-          ...(produto.exigeQR
-            ? { qrLidoEm: fim, qrLat: g.lat, qrLng: g.lng, qrDistanciaM: g.dist, qrManual: false }
-            : {}),
-        },
-      });
-      await prisma.movimentoEstoque.create({
-        data: {
-          tenantId: T, tipo: 'CONSUMO', produtoId: it.produtoId, loteId: it.loteId, quantidade: it.qtd,
-          origemId: veiculo[d.tecnico]!, ordemId: o.id, usuarioId: U[d.tecnico]!, criadoEm: fim,
-        },
-      });
-    }
 
     // Todos os pontos ativos do endereço, lidos. Um deles digitado, para a
     // ficha mostrar a diferença entre escaneado e digitado.
@@ -565,30 +332,6 @@ async function main() {
     });
   };
 
-  // Receitas de aplicação, para não repetir a lista em cada OS.
-  const R = {
-    barata: [
-      { produtoId: P.cielo.id, loteId: L.cielo.id, qtd: 45, equip: 'Pulverizador costal Jacto 20L' },
-      { produtoId: P.maxforce.id, loteId: L.maxforce.id, qtd: 250 },
-    ],
-    rato: [
-      { produtoId: P.racumin.id, loteId: L.racumin.id, qtd: 60 },
-    ],
-    geral: [
-      { produtoId: P.cielo.id, loteId: L.cielo.id, qtd: 60, equip: 'Atomizador motorizado STIHL' },
-    ],
-    mip: [
-      { produtoId: P.racumin.id, loteId: L.racumin.id, qtd: 40 },
-      { produtoId: P.maxforce.id, loteId: L.maxforce.id, qtd: 150 },
-    ],
-    cupim: [
-      { produtoId: P.premise.id, loteId: L.premise.id, qtd: 180, equip: 'Pulverizador costal Jacto 20L' },
-    ],
-    higiene: [
-      { produtoId: P.quatermon.id, loteId: L.quatermon.id, qtd: 70, equip: 'Pulverizador costal Jacto 20L' },
-    ],
-  };
-
   const LAUDO_SUPER =
     'Pontos de monitoramento conferidos e repostos. Recomendações ao cliente: vedar a fresta sob a porta da doca, ' +
     'retirar o entulho acumulado na lateral do depósito e manter as lixeiras tampadas. Reinspeção prevista em 30 dias.';
@@ -599,85 +342,72 @@ async function main() {
   // ── Histórico ─────────────────────────────────────────────────────
   numero = 12600; // faixa anterior à do bloco acima
 
-  const hist: { c: typeof C.mare; t: typeof S.mip; k: string; d: number; h: number; itens: typeof R.rato; pragas: string[]; pessoa: string; nps?: number; laudo?: string; forma?: string; ct?: string }[] = [
+  const hist: { c: typeof C.mare; t: typeof S.mip; k: string; d: number; h: number; pragas: string[]; pessoa: string; nps?: number; laudo?: string; ct?: string }[] = [
     // Supermercado Rede Norte — MIP mensal do contrato, a prova de recorrência
-    { c: C.redeNorte, t: S.mip, k: 'gilson', d: -175, h: 7, itens: R.mip, pragas: ['Ratos e camundongos', 'Baratas'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER, ct: ctRede.id },
-    { c: C.redeNorte, t: S.mip, k: 'gilson', d: -145, h: 7, itens: R.mip, pragas: ['Ratos e camundongos'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER, ct: ctRede.id },
-    { c: C.redeNorte, t: S.desratizacao, k: 'gilson', d: -130, h: 8, itens: R.rato, pragas: ['Ratos e camundongos'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER, ct: ctRede.id },
-    { c: C.redeNorte, t: S.mip, k: 'gilson', d: -115, h: 7, itens: R.mip, pragas: ['Ratos e camundongos', 'Moscas'], pessoa: 'Fábio Lins', nps: 10, laudo: LAUDO_SUPER, ct: ctRede.id },
-    { c: C.redeNorte, t: S.mip, k: 'marcio', d: -85, h: 7, itens: R.mip, pragas: ['Ratos e camundongos'], pessoa: 'Juliana Alves', laudo: LAUDO_SUPER, ct: ctRede.id },
-    { c: C.redeNorte, t: S.desratizacao, k: 'gilson', d: -70, h: 8, itens: R.rato, pragas: ['Ratos e camundongos'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER, ct: ctRede.id },
-    { c: C.redeNorte, t: S.mip, k: 'gilson', d: -55, h: 7, itens: R.mip, pragas: ['Ratos e camundongos', 'Baratas'], pessoa: 'Fábio Lins', nps: 10, laudo: LAUDO_SUPER, ct: ctRede.id },
-    { c: C.redeNorte, t: S.mip, k: 'marcio', d: -25, h: 7, itens: R.mip, pragas: ['Ratos e camundongos'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER, ct: ctRede.id },
+    { c: C.redeNorte, t: S.mip, k: 'gilson', d: -175, h: 7, pragas: ['Ratos e camundongos', 'Baratas'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER, ct: ctRede.id },
+    { c: C.redeNorte, t: S.mip, k: 'gilson', d: -145, h: 7, pragas: ['Ratos e camundongos'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER, ct: ctRede.id },
+    { c: C.redeNorte, t: S.desratizacao, k: 'gilson', d: -130, h: 8, pragas: ['Ratos e camundongos'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER, ct: ctRede.id },
+    { c: C.redeNorte, t: S.mip, k: 'gilson', d: -115, h: 7, pragas: ['Ratos e camundongos', 'Moscas'], pessoa: 'Fábio Lins', nps: 10, laudo: LAUDO_SUPER, ct: ctRede.id },
+    { c: C.redeNorte, t: S.mip, k: 'marcio', d: -85, h: 7, pragas: ['Ratos e camundongos'], pessoa: 'Juliana Alves', laudo: LAUDO_SUPER, ct: ctRede.id },
+    { c: C.redeNorte, t: S.desratizacao, k: 'gilson', d: -70, h: 8, pragas: ['Ratos e camundongos'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER, ct: ctRede.id },
+    { c: C.redeNorte, t: S.mip, k: 'gilson', d: -55, h: 7, pragas: ['Ratos e camundongos', 'Baratas'], pessoa: 'Fábio Lins', nps: 10, laudo: LAUDO_SUPER, ct: ctRede.id },
+    { c: C.redeNorte, t: S.mip, k: 'marcio', d: -25, h: 7, pragas: ['Ratos e camundongos'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER, ct: ctRede.id },
 
     // Praça de Alimentação Tambiá — seis pontos, o maior local
-    { c: C2.tambia, t: S.mip, k: 'marcio', d: -150, h: 22, itens: R.mip, pragas: ['Baratas', 'Ratos e camundongos', 'Moscas'], pessoa: 'Rogério Cavalcanti', laudo: LAUDO_SUPER },
-    { c: C2.tambia, t: S.mip, k: 'marcio', d: -120, h: 22, itens: R.mip, pragas: ['Baratas', 'Moscas'], pessoa: 'Rogério Cavalcanti', nps: 10, laudo: LAUDO_SUPER },
-    { c: C2.tambia, t: S.baratas, k: 'damiao', d: -95, h: 22, itens: R.barata, pragas: ['Baratas'], pessoa: 'Rogério Cavalcanti', laudo: LAUDO_COZINHA },
-    { c: C2.tambia, t: S.mip, k: 'marcio', d: -60, h: 22, itens: R.mip, pragas: ['Baratas', 'Ratos e camundongos'], pessoa: 'Rogério Cavalcanti', laudo: LAUDO_SUPER },
-    { c: C2.tambia, t: S.mip, k: 'marcio', d: -30, h: 22, itens: R.mip, pragas: ['Baratas'], pessoa: 'Rogério Cavalcanti', nps: 8, laudo: LAUDO_SUPER },
+    { c: C2.tambia, t: S.mip, k: 'marcio', d: -150, h: 22, pragas: ['Baratas', 'Ratos e camundongos', 'Moscas'], pessoa: 'Rogério Cavalcanti', laudo: LAUDO_SUPER },
+    { c: C2.tambia, t: S.mip, k: 'marcio', d: -120, h: 22, pragas: ['Baratas', 'Moscas'], pessoa: 'Rogério Cavalcanti', nps: 10, laudo: LAUDO_SUPER },
+    { c: C2.tambia, t: S.baratas, k: 'damiao', d: -95, h: 22, pragas: ['Baratas'], pessoa: 'Rogério Cavalcanti', laudo: LAUDO_COZINHA },
+    { c: C2.tambia, t: S.mip, k: 'marcio', d: -60, h: 22, pragas: ['Baratas', 'Ratos e camundongos'], pessoa: 'Rogério Cavalcanti', laudo: LAUDO_SUPER },
+    { c: C2.tambia, t: S.mip, k: 'marcio', d: -30, h: 22, pragas: ['Baratas'], pessoa: 'Rogério Cavalcanti', nps: 8, laudo: LAUDO_SUPER },
 
     // Distribuidora Alvorada — galpão com subsolo
-    { c: C2.distribuidora, t: S.desratizacao, k: 'gildivan', d: -140, h: 8, itens: R.rato, pragas: ['Ratos e camundongos'], pessoa: 'Wagner Dantas', laudo: LAUDO_SUPER },
-    { c: C2.distribuidora, t: S.desratizacao, k: 'gildivan', d: -80, h: 8, itens: R.rato, pragas: ['Ratos e camundongos'], pessoa: 'Wagner Dantas', nps: 9, laudo: LAUDO_SUPER },
-    { c: C2.distribuidora, t: S.mip, k: 'gildivan', d: -35, h: 8, itens: R.mip, pragas: ['Ratos e camundongos', 'Aranhas'], pessoa: 'Wagner Dantas', laudo: LAUDO_SUPER },
+    { c: C2.distribuidora, t: S.desratizacao, k: 'gildivan', d: -140, h: 8, pragas: ['Ratos e camundongos'], pessoa: 'Wagner Dantas', laudo: LAUDO_SUPER },
+    { c: C2.distribuidora, t: S.desratizacao, k: 'gildivan', d: -80, h: 8, pragas: ['Ratos e camundongos'], pessoa: 'Wagner Dantas', nps: 9, laudo: LAUDO_SUPER },
+    { c: C2.distribuidora, t: S.mip, k: 'gildivan', d: -35, h: 8, pragas: ['Ratos e camundongos', 'Aranhas'], pessoa: 'Wagner Dantas', laudo: LAUDO_SUPER },
 
     // Açougue Boi Forte
-    { c: C2.boiforte, t: S.dedetizacao, k: 'damiao', d: -110, h: 18, itens: R.geral, pragas: ['Moscas', 'Baratas'], pessoa: 'Edilson Braga', laudo: LAUDO_COZINHA, forma: 'BOLETO' },
-    { c: C2.boiforte, t: S.desratizacao, k: 'damiao', d: -50, h: 18, itens: R.rato, pragas: ['Ratos e camundongos'], pessoa: 'Edilson Braga', nps: 10, laudo: LAUDO_SUPER },
+    { c: C2.boiforte, t: S.dedetizacao, k: 'damiao', d: -110, h: 18, pragas: ['Moscas', 'Baratas'], pessoa: 'Edilson Braga', laudo: LAUDO_COZINHA },
+    { c: C2.boiforte, t: S.desratizacao, k: 'damiao', d: -50, h: 18, pragas: ['Ratos e camundongos'], pessoa: 'Edilson Braga', nps: 10, laudo: LAUDO_SUPER },
 
     // Condomínio Vila do Sol — contrato trimestral
-    { c: C.vilaSol, t: S.desratizacao, k: 'gildivan', d: -160, h: 9, itens: R.rato, pragas: ['Ratos e camundongos'], pessoa: 'Marcos Tavares', laudo: LAUDO_SUPER },
-    { c: C.vilaSol, t: S.desratizacao, k: 'gildivan', d: -75, h: 9, itens: R.rato, pragas: ['Ratos e camundongos'], pessoa: 'Marcos Tavares', nps: 8, laudo: LAUDO_SUPER },
+    { c: C.vilaSol, t: S.desratizacao, k: 'gildivan', d: -160, h: 9, pragas: ['Ratos e camundongos'], pessoa: 'Marcos Tavares', laudo: LAUDO_SUPER },
+    { c: C.vilaSol, t: S.desratizacao, k: 'gildivan', d: -75, h: 9, pragas: ['Ratos e camundongos'], pessoa: 'Marcos Tavares', nps: 8, laudo: LAUDO_SUPER },
 
     // Restaurante Maré Alta
-    { c: C.mare, t: S.baratas, k: 'damiao', d: -155, h: 15, itens: R.barata, pragas: ['Baratas'], pessoa: 'Ricardo Maia', laudo: LAUDO_COZINHA },
-    { c: C.mare, t: S.baratas, k: 'damiao', d: -122, h: 15, itens: R.barata, pragas: ['Baratas', 'Formigas'], pessoa: 'Ricardo Maia', laudo: LAUDO_COZINHA },
-    { c: C.mare, t: S.dedetizacao, k: 'damiao', d: -61, h: 15, itens: R.geral, pragas: ['Baratas', 'Moscas'], pessoa: 'Ricardo Maia', nps: 10, laudo: LAUDO_COZINHA },
+    { c: C.mare, t: S.baratas, k: 'damiao', d: -155, h: 15, pragas: ['Baratas'], pessoa: 'Ricardo Maia', laudo: LAUDO_COZINHA },
+    { c: C.mare, t: S.baratas, k: 'damiao', d: -122, h: 15, pragas: ['Baratas', 'Formigas'], pessoa: 'Ricardo Maia', laudo: LAUDO_COZINHA },
+    { c: C.mare, t: S.dedetizacao, k: 'damiao', d: -61, h: 15, pragas: ['Baratas', 'Moscas'], pessoa: 'Ricardo Maia', nps: 10, laudo: LAUDO_COZINHA },
 
     // Padaria Pão do Bessa
-    { c: C.padaria, t: S.sanitizacao, k: 'telles', d: -135, h: 16, itens: R.higiene, pragas: ['Moscas'], pessoa: 'Josivan Pereira', laudo: LAUDO_COZINHA },
-    { c: C.padaria, t: S.baratas, k: 'telles', d: -66, h: 16, itens: R.barata, pragas: ['Baratas', 'Formigas'], pessoa: 'Josivan Pereira', nps: 9, laudo: LAUDO_COZINHA },
+    { c: C.padaria, t: S.sanitizacao, k: 'telles', d: -135, h: 16, pragas: ['Moscas'], pessoa: 'Josivan Pereira', laudo: LAUDO_COZINHA },
+    { c: C.padaria, t: S.baratas, k: 'telles', d: -66, h: 16, pragas: ['Baratas', 'Formigas'], pessoa: 'Josivan Pereira', nps: 9, laudo: LAUDO_COZINHA },
 
     // Colégio Novo Rumo e Escola Dom Pedro — só em férias ou fim de semana
-    { c: C.colegio, t: S.dedetizacao, k: 'telles', d: -170, h: 8, itens: R.geral, pragas: ['Baratas', 'Escorpiões'], pessoa: 'Cláudia Bezerra', laudo: LAUDO_COZINHA, forma: 'BOLETO' },
-    { c: C.colegio, t: S.caixaAgua, k: 'telles', d: -100, h: 8, itens: R.higiene, pragas: [], pessoa: 'Cláudia Bezerra', nps: 10, forma: 'BOLETO' },
-    { c: C2.dompedro, t: S.dedetizacao, k: 'telles', d: -90, h: 8, itens: R.geral, pragas: ['Baratas', 'Escorpiões', 'Formigas'], pessoa: 'Sandra Figueiredo', laudo: LAUDO_COZINHA, forma: 'BOLETO' },
-    { c: C2.dompedro, t: S.desratizacao, k: 'gildivan', d: -40, h: 8, itens: R.rato, pragas: ['Ratos e camundongos'], pessoa: 'Sandra Figueiredo', forma: 'BOLETO' },
+    { c: C.colegio, t: S.dedetizacao, k: 'telles', d: -170, h: 8, pragas: ['Baratas', 'Escorpiões'], pessoa: 'Cláudia Bezerra', laudo: LAUDO_COZINHA },
+    { c: C.colegio, t: S.caixaAgua, k: 'telles', d: -100, h: 8, pragas: [], pessoa: 'Cláudia Bezerra', nps: 10 },
+    { c: C2.dompedro, t: S.dedetizacao, k: 'telles', d: -90, h: 8, pragas: ['Baratas', 'Escorpiões', 'Formigas'], pessoa: 'Sandra Figueiredo', laudo: LAUDO_COZINHA },
+    { c: C2.dompedro, t: S.desratizacao, k: 'gildivan', d: -40, h: 8, pragas: ['Ratos e camundongos'], pessoa: 'Sandra Figueiredo' },
 
     // Clientes menores
-    { c: C2.petvida, t: S.dedetizacao, k: 'marcio', d: -105, h: 19, itens: R.geral, pragas: ['Formigas', 'Baratas'], pessoa: 'Dra. Helena Marques', laudo: LAUDO_COZINHA },
-    { c: C2.petvida, t: S.sanitizacao, k: 'marcio', d: -45, h: 19, itens: R.higiene, pragas: [], pessoa: 'Dra. Helena Marques', nps: 10 },
-    { c: C2.tapioca, t: S.baratas, k: 'telles', d: -72, h: 17, itens: R.barata, pragas: ['Baratas'], pessoa: 'Lúcia Vieira', laudo: LAUDO_COZINHA },
-    { c: C2.jose, t: S.descupinizacao, k: 'gilson', d: -128, h: 9, itens: R.cupim, pragas: ['Cupins de solo', 'Cupins de madeira seca'], pessoa: 'José Carlos Varela', nps: 10, forma: 'BOLETO' },
-    { c: C2.jose, t: S.dedetizacao, k: 'damiao', d: -42, h: 14, itens: R.geral, pragas: ['Escorpiões', 'Aranhas'], pessoa: 'José Carlos Varela', nps: 7 },
-    { c: C.ana, t: S.baratas, k: 'gilson', d: -58, h: 10, itens: R.barata, pragas: ['Baratas'], pessoa: 'Ana Beatriz Correia', nps: 9 },
+    { c: C2.petvida, t: S.dedetizacao, k: 'marcio', d: -105, h: 19, pragas: ['Formigas', 'Baratas'], pessoa: 'Dra. Helena Marques', laudo: LAUDO_COZINHA },
+    { c: C2.petvida, t: S.sanitizacao, k: 'marcio', d: -45, h: 19, pragas: [], pessoa: 'Dra. Helena Marques', nps: 10 },
+    { c: C2.tapioca, t: S.baratas, k: 'telles', d: -72, h: 17, pragas: ['Baratas'], pessoa: 'Lúcia Vieira', laudo: LAUDO_COZINHA },
+    { c: C2.jose, t: S.descupinizacao, k: 'gilson', d: -128, h: 9, pragas: ['Cupins de solo', 'Cupins de madeira seca'], pessoa: 'José Carlos Varela', nps: 10 },
+    { c: C2.jose, t: S.dedetizacao, k: 'damiao', d: -42, h: 14, pragas: ['Escorpiões', 'Aranhas'], pessoa: 'José Carlos Varela', nps: 7 },
+    { c: C.ana, t: S.baratas, k: 'gilson', d: -58, h: 10, pragas: ['Baratas'], pessoa: 'Ana Beatriz Correia', nps: 9 },
   ];
 
   for (const h of hist) {
     const o = await os({
       cliente: h.c, tipo: h.t, tecnico: h.k, quando: dia(h.d, h.h), status: 'CONCLUIDO',
-      forma: h.forma, contratoId: h.ct,
+      contratoId: h.ct,
     });
-    await concluir(o, {
-      tecnico: h.k, itens: h.itens, pragas: h.pragas, pessoa: h.pessoa, nps: h.nps,
-      verificacoes: h.laudo,
-    });
+    await concluir(o, { pragas: h.pragas, pessoa: h.pessoa, nps: h.nps, verificacoes: h.laudo });
   }
 
   // As OS concluídas do bloco acima nasceram sem produto, sem leitura e sem
   // assinatura. Uma delas é a "concluída hoje" que aparece no painel, e abrir
   // uma ordem fechada e vazia é o pior detalhe possível numa demonstração.
-  const chavePorUsuario = new Map(Object.entries(U).map(([k, id]) => [id, k]));
-  const receitaPorServico: Record<string, typeof R.rato> = {
-    'Desratização': R.rato,
-    'Manejo Integrado (MIP)': R.mip,
-    'Controle de baratas': R.barata,
-    'Dedetização geral': R.geral,
-    'Descupinização': R.cupim,
-    'Sanitização': R.higiene,
-    "Limpeza de caixa d'água": R.higiene,
-  };
   const pragasPorServico: Record<string, string[]> = {
     'Desratização': ['Ratos e camundongos'],
     'Manejo Integrado (MIP)': ['Ratos e camundongos', 'Baratas'],
@@ -692,11 +422,7 @@ async function main() {
     include: { tipoServico: true, cliente: { include: { contatos: true } } },
   });
   for (const o of pendentes) {
-    const k = chavePorUsuario.get(o.tecnicoId);
-    if (!k) continue;
     await concluir(o, {
-      tecnico: k,
-      itens: receitaPorServico[o.tipoServico.nome] ?? R.geral,
       pragas: pragasPorServico[o.tipoServico.nome] ?? [],
       pessoa: o.cliente.contatos[0]?.nome ?? 'Responsável no local',
       verificacoes: o.tipoServico.exigeQR ? LAUDO_SUPER : LAUDO_COZINHA,
@@ -713,11 +439,9 @@ async function main() {
       motivoNaoExecucao: 'Estabelecimento fechado no horário combinado. Técnico esperou 25 minutos e registrou a ida pelo GPS. Reagendar com a proprietária.',
     },
   });
-  await prisma.parcela.updateMany({ where: { ordemId: naoExec.id }, data: { estado: 'CANCELADO' } });
 
   const cancelada = await os({ cliente: C2.marialima, tipo: S.descupinizacao, tecnico: 'gilson', quando: dia(-12, 9) });
   await prisma.ordemServico.update({ where: { id: cancelada.id }, data: { status: 'CANCELADO' } });
-  await prisma.parcela.updateMany({ where: { ordemId: cancelada.id }, data: { estado: 'CANCELADO' } });
 
   // ── Agenda dos próximos dias ──────────────────────────────────────
   // Volta para a faixa do bloco acima. Nada de OS AGENDADA no Rede
@@ -726,13 +450,13 @@ async function main() {
 
   await os({ cliente: C2.tambia, tipo: S.mip, tecnico: 'marcio', quando: dia(0, 22), confirmacao: 'CONFIRMADO_EMAIL' });
   await os({ cliente: C2.boiforte, tipo: S.desratizacao, tecnico: 'damiao', quando: dia(1, 18), confirmacao: 'CONFIRMADO_MANUAL' });
-  await os({ cliente: C2.distribuidora, tipo: S.desratizacao, tecnico: 'gildivan', quando: dia(1, 14), forma: 'BOLETO', confirmacao: 'CONFIRMADO_EMAIL' });
+  await os({ cliente: C2.distribuidora, tipo: S.desratizacao, tecnico: 'gildivan', quando: dia(1, 14), confirmacao: 'CONFIRMADO_EMAIL' });
   await os({ cliente: C2.petvida, tipo: S.dedetizacao, tecnico: 'marcio', quando: dia(2, 19) });
-  await os({ cliente: C2.jose, tipo: S.dedetizacao, tecnico: 'damiao', quando: dia(2, 14), forma: 'BOLETO' });
+  await os({ cliente: C2.jose, tipo: S.dedetizacao, tecnico: 'damiao', quando: dia(2, 14) });
   await os({ cliente: C2.tapioca, tipo: S.baratas, tecnico: 'telles', quando: dia(3, 17) });
-  await os({ cliente: C2.dompedro, tipo: S.dedetizacao, tecnico: 'telles', quando: dia(4, 8), forma: 'BOLETO', confirmacao: 'CONFIRMADO_EMAIL' });
+  await os({ cliente: C2.dompedro, tipo: S.dedetizacao, tecnico: 'telles', quando: dia(4, 8), confirmacao: 'CONFIRMADO_EMAIL' });
   await os({ cliente: C2.tambia, tipo: S.baratas, tecnico: 'damiao', quando: dia(5, 22) });
-  await os({ cliente: C2.distribuidora, tipo: S.mip, tecnico: 'gildivan', quando: dia(6, 14), forma: 'BOLETO' });
+  await os({ cliente: C2.distribuidora, tipo: S.mip, tecnico: 'gildivan', quando: dia(6, 14) });
   await os({ cliente: C.mare, tipo: S.dedetizacao, tecnico: 'damiao', quando: dia(8, 15), confirmacao: 'CONFIRMADO_MANUAL' });
   await os({ cliente: C2.petvida, tipo: S.sanitizacao, tecnico: 'marcio', quando: dia(10, 19) });
 
@@ -740,114 +464,41 @@ async function main() {
   await prisma.contrato.create({
     data: {
       tenantId: T, numero: 'CT-2025-003', clienteId: C2.tambia.id, gestorId: U.jandouglas,
-      dataVenda: dia(-380), inicio: dia(-370), fim: dia(-5), renovacao: 'Em negociação',
-      faturamento: 'POR_CONTRATO', valorMensal: 320000, situacao: 'Ativo', assinado: true, docPendente: true,
+      dataVenda: dia(-380), inicio: dia(-370), fim: dia(-5), renovacao: 'Em negociação', situacao: 'Ativo', assinado: true, docPendente: true,
       plano: { create: [
-        { tipoServicoId: S.mip.id, frequencia: 'Mensal', diaDoMes: 20, enderecos: 'Praça de alimentação e docas', previstas: 12, executadas: 12, valor: PRECO[S.mip.id] ?? 0 },
+        { tipoServicoId: S.mip.id, frequencia: 'Mensal', diaDoMes: 20, enderecos: 'Praça de alimentação e docas', previstas: 12, executadas: 12 },
       ] },
     },
   });
   await prisma.contrato.create({
     data: {
       tenantId: T, numero: 'CT-2025-004', clienteId: C2.distribuidora.id, gestorId: U.jandouglas,
-      dataVenda: dia(-150), inicio: dia(-140), fim: dia(225), renovacao: 'Automática (12m)',
-      faturamento: 'POR_SERVICO', valorMensal: 0, situacao: 'Ativo', assinado: true,
+      dataVenda: dia(-150), inicio: dia(-140), fim: dia(225), renovacao: 'Automática (12m)', situacao: 'Ativo', assinado: true,
       plano: { create: [
-        { tipoServicoId: S.desratizacao.id, frequencia: 'Mensal', diaDoMes: 15, enderecos: 'Galpão e subsolo', previstas: 12, executadas: 4, valor: PRECO[S.desratizacao.id] ?? 0 },
-        { tipoServicoId: S.mip.id, frequencia: 'Trimestral', diaDoMes: 15, enderecos: 'Galpão', previstas: 4, executadas: 1, valor: PRECO[S.mip.id] ?? 0 },
+        { tipoServicoId: S.desratizacao.id, frequencia: 'Mensal', diaDoMes: 15, enderecos: 'Galpão e subsolo', previstas: 12, executadas: 4 },
+        { tipoServicoId: S.mip.id, frequencia: 'Trimestral', diaDoMes: 15, enderecos: 'Galpão', previstas: 4, executadas: 1 },
       ] },
     },
   });
   await prisma.contrato.create({
     data: {
       tenantId: T, numero: 'CT-2024-005', clienteId: C2.boiforte.id, gestorId: U.jandouglas,
-      dataVenda: dia(-500), inicio: dia(-490), fim: dia(-125), renovacao: 'Não renovar',
-      faturamento: 'POR_CONTRATO', valorMensal: 65000, situacao: 'Cancelado', assinado: true,
+      dataVenda: dia(-500), inicio: dia(-490), fim: dia(-125), renovacao: 'Não renovar', situacao: 'Cancelado', assinado: true,
       plano: { create: [
-        { tipoServicoId: S.dedetizacao.id, frequencia: 'Mensal', diaDoMes: 10, enderecos: 'Loja', previstas: 12, executadas: 11, valor: PRECO[S.dedetizacao.id] ?? 0 },
+        { tipoServicoId: S.dedetizacao.id, frequencia: 'Mensal', diaDoMes: 10, enderecos: 'Loja', previstas: 12, executadas: 11 },
       ] },
     },
   });
   const ctEscola = await prisma.contrato.create({
     data: {
       tenantId: T, numero: 'CT-2026-006', clienteId: C2.dompedro.id, gestorId: U.jandouglas,
-      dataVenda: dia(-20), inicio: dia(-10), fim: dia(355), renovacao: 'Licitação anual',
-      faturamento: 'POR_CONTRATO', valorMensal: 150000, situacao: 'Ativo', assinado: false, docPendente: true,
+      dataVenda: dia(-20), inicio: dia(-10), fim: dia(355), renovacao: 'Licitação anual', situacao: 'Ativo', assinado: false, docPendente: true,
       plano: { create: [
-        { tipoServicoId: S.dedetizacao.id, frequencia: 'Trimestral', diaDoMes: 25, enderecos: 'Prédio escolar', previstas: 4, executadas: 0, valor: PRECO[S.dedetizacao.id] ?? 0 },
-        { tipoServicoId: S.caixaAgua.id, frequencia: 'Semestral', diaDoMes: 25, enderecos: 'Reservatórios', previstas: 2, executadas: 0, valor: PRECO[S.caixaAgua.id] ?? 0 },
+        { tipoServicoId: S.dedetizacao.id, frequencia: 'Trimestral', diaDoMes: 25, enderecos: 'Prédio escolar', previstas: 4, executadas: 0 },
+        { tipoServicoId: S.caixaAgua.id, frequencia: 'Semestral', diaDoMes: 25, enderecos: 'Reservatórios', previstas: 2, executadas: 0 },
       ] },
     },
   });
-
-  // ── Financeiro: os estados que o escritório precisa ver ───────────
-  // Mensalidade de contrato, parcelamento, atraso, prejuízo e cancelada.
-  let seqDoc = 0;
-  const mensalidade = async (
-    contratoId: string, clienteId: string, meses: number, valor: number,
-    estado: 'PAGO' | 'A_VENCER' | 'EM_ATRASO' | 'PREJUIZO', forma = 'BOLETO',
-  ) => {
-    const venc = dia(meses * 30, 10);
-    await prisma.parcela.create({
-      data: {
-        tenantId: T, contratoId, clienteId, numero: '1/1', vencimento: venc, valor, forma, estado,
-        pagoEm: estado === 'PAGO' ? venc : null,
-        asaasId: `pay_ct_${++seqDoc}`,
-      },
-    });
-  };
-  // Rede Norte: mensalidade paga nos últimos meses, a deste mês em aberto.
-  for (const m of [-5, -4, -3, -2, -1]) await mensalidade(ctRede.id, C.redeNorte.id, m, 240000, 'PAGO');
-  await mensalidade(ctRede.id, C.redeNorte.id, 0, 240000, 'A_VENCER');
-  // Escola: primeira mensalidade do contrato novo, já vencida.
-  await mensalidade(ctEscola.id, C2.dompedro.id, -1, 150000, 'EM_ATRASO');
-
-  // Serviço avulso parcelado em 3x no boleto, uma parcela já em atraso.
-  const parcelado = await os({ cliente: C2.jose, tipo: S.descupinizacao, tecnico: 'gilson', quando: dia(-33, 9), status: 'CONCLUIDO', forma: 'BOLETO' });
-  await concluir(parcelado, { tecnico: 'gilson', itens: R.cupim, pragas: ['Cupins de solo'], pessoa: 'José Carlos Varela', nps: 9 });
-  await prisma.parcela.deleteMany({ where: { ordemId: parcelado.id } });
-  for (const [n, est] of [['1/3', 'PAGO'], ['2/3', 'EM_ATRASO'], ['3/3', 'A_VENCER']] as const) {
-    const i = Number(n[0]) - 1;
-    await prisma.parcela.create({
-      data: {
-        tenantId: T, ordemId: parcelado.id, clienteId: C2.jose.id, numero: n,
-        vencimento: dia(-33 + i * 30, 10), valor: 41667 + (i === 0 ? 1 : 0), forma: 'BOLETO',
-        estado: est, pagoEm: est === 'PAGO' ? dia(-31, 14) : null, asaasId: `pay_parc_${i + 1}`,
-      },
-    });
-  }
-
-  // Cliente que não pagou e virou prejuízo — fecha o ciclo da inadimplência.
-  const perdida = await os({ cliente: C2.tapioca, tipo: S.sanitizacao, tecnico: 'telles', quando: dia(-200, 17), status: 'CONCLUIDO', forma: 'BOLETO' });
-  await concluir(perdida, { tecnico: 'telles', itens: R.higiene, pragas: [], pessoa: 'Lúcia Vieira', nps: 6 });
-  await prisma.parcela.updateMany({ where: { ordemId: perdida.id }, data: { estado: 'PREJUIZO' } });
-
-  // ── Avisos do Asaas ───────────────────────────────────────────────
-  // É o histórico que responde "o Asaas avisou?" quando um pagamento é
-  // contestado. Inclui os casos que não são erro: reenvio e cobrança de
-  // outra empresa.
-  const umaPaga = await prisma.parcela.findFirst({ where: { tenantId: T, estado: 'PAGO', asaasId: { not: null } }, orderBy: { vencimento: 'desc' } });
-  const umaAtrasada = await prisma.parcela.findFirst({ where: { tenantId: T, estado: 'EM_ATRASO', asaasId: { not: null } } });
-  const aviso = async (d: { evento: string; asaasId?: string | null; parcelaId?: string | null; resultado: string; detalhe?: string; dias: number; valor?: number; tenant?: boolean }) =>
-    prisma.eventoWebhook.create({
-      data: {
-        tenantId: d.tenant === false ? null : T, origem: 'ASAAS', evento: d.evento,
-        asaasId: d.asaasId ?? null, parcelaId: d.parcelaId ?? null,
-        resultado: d.resultado, detalhe: d.detalhe ?? null, recebidoEm: dia(d.dias, 9, 14),
-        payload: { event: d.evento, payment: { id: d.asaasId ?? null, value: (d.valor ?? 240000) / 100, billingType: 'BOLETO' } },
-      },
-    });
-
-  if (umaPaga) {
-    await aviso({ evento: 'PAYMENT_RECEIVED', asaasId: umaPaga.asaasId, parcelaId: umaPaga.id, resultado: 'APLICADO', detalhe: 'Parcela baixada como paga.', dias: -31, valor: umaPaga.valor });
-    await aviso({ evento: 'PAYMENT_RECEIVED', asaasId: umaPaga.asaasId, parcelaId: umaPaga.id, resultado: 'IGNORADO', detalhe: 'Reenvio do Asaas: a parcela já estava baixada. Não é erro.', dias: -31, valor: umaPaga.valor });
-  }
-  if (umaAtrasada) {
-    await aviso({ evento: 'PAYMENT_OVERDUE', asaasId: umaAtrasada.asaasId, parcelaId: umaAtrasada.id, resultado: 'APLICADO', detalhe: 'Parcela marcada como em atraso.', dias: -2, valor: umaAtrasada.valor });
-  }
-  await aviso({ evento: 'PAYMENT_CREATED', asaasId: 'pay_ct_1', resultado: 'APLICADO', detalhe: 'Cobrança reconhecida.', dias: -34 });
-  await aviso({ evento: 'PAYMENT_RECEIVED', asaasId: 'pay_desconhecido_7781', resultado: 'SEM_CORRESPONDENCIA', detalhe: 'Nenhuma parcela com este id do Asaas.', dias: -9, tenant: false });
-  await aviso({ evento: 'PAYMENT_REFUNDED', asaasId: 'pay_parc_1', resultado: 'IGNORADO', detalhe: 'Evento sem tratamento automático. Conferir no extrato.', dias: -6, valor: 41668 });
 
   // Segundo endereço num cliente, para a ficha mostrar que o cadastro
   // aceita mais de uma unidade no mesmo pagador.

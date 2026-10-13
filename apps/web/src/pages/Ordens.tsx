@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import type { OSResumo, Paginado, StatusOS } from '../lib/tipos';
-import { brl, data, hora, nomeCurto } from '../lib/formato';
+import { data, hora, nomeCurto } from '../lib/formato';
 import { Avatar, Cabecalho, CaixaErro, Carregando, Chip, SeloStatus, Vazio } from '../components/ui';
 
 export default function Ordens() {
@@ -43,7 +43,7 @@ export default function Ordens() {
           <>
             <div className="overflow-x-auto">
               <table className="tb">
-                <thead><tr><th>OS</th><th>Data</th><th>Cliente</th><th>Serviço</th><th>Técnico</th><th>Origem</th><th>Status</th><th className="text-right">Valor</th></tr></thead>
+                <thead><tr><th>OS</th><th>Data</th><th>Cliente</th><th>Serviço</th><th>Técnico</th><th>Origem</th><th>Status</th></tr></thead>
                 <tbody>
                   {os.data.itens.map((o) => (
                     <tr key={o.id} className="cursor-pointer" onClick={() => navegar(`/os/${o.id}`)}>
@@ -54,7 +54,6 @@ export default function Ordens() {
                       <td><span className="inline-flex items-center gap-2"><Avatar nome={o.tecnico.nome} /><span className="text-xs text-ink-600">{nomeCurto(o.tecnico.nome)}</span></span></td>
                       <td>{o.contrato ? <Chip ativo>{o.contrato.numero}</Chip> : <Chip>Avulso</Chip>}</td>
                       <td><SeloStatus s={o.status} /></td>
-                      <td className="num whitespace-nowrap text-right font-bold text-ink-900">{o.valor === undefined ? '—' : o.valor === 0 && o.contrato ? <span className="text-xs font-semibold text-ink-400">no contrato</span> : brl(o.valor)}</td>
                     </tr>
                   ))}
                 </tbody>

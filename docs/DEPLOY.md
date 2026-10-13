@@ -38,7 +38,6 @@ openssl rand -base64 48     # rode uma vez para cada segredo
 | `REDIS_PASSWORD` e a senha dentro de `REDIS_URL` | a mesma senha forte |
 | `JWT_SECRET` | segredo aleatório de 48+ caracteres. **A API recusa subir com o valor de exemplo.** |
 | `CORS_ORIGINS` | o domínio real, com `https://` |
-| `ASAAS_WEBHOOK_TOKEN` | o mesmo token configurado no painel do Asaas |
 
 Nunca coloque o `.env.production` no git (o `.gitignore` já bloqueia).
 Trocar o `JWT_SECRET` desloga todo mundo — é o procedimento de emergência se houver suspeita de vazamento.
@@ -56,7 +55,6 @@ docker compose -f docker-compose.prod.yml exec api node dist/src/scripts/criar-e
 
 A senha inicial é gerada e aparece **uma única vez**. Entregue pessoalmente. No primeiro acesso,
 o administrador usa **Trocar senha** (menu lateral) e depois cadastra a equipe em **Equipe e acessos**.
-Cada técnico cadastrado ganha automaticamente o seu veículo de estoque.
 
 O script recusa rodar de novo para uma empresa que já tem usuários.
 

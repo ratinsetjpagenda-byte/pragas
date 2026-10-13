@@ -15,8 +15,6 @@ import rotasAuth from './modules/auth/rotas.js';
 import rotasClientes from './modules/clientes/rotas.js';
 import rotasOS from './modules/os/rotas.js';
 import rotasContratos from './modules/contratos/rotas.js';
-import rotasEstoque from './modules/estoque/rotas.js';
-import rotasFinanceiro from './modules/financeiro/rotas.js';
 import rotasCatalogo from './modules/catalogo/rotas.js';
 import rotasEquipe from './modules/equipe/rotas.js';
 import rotasRelatorios from './modules/relatorios/rotas.js';
@@ -67,8 +65,6 @@ export async function criarApp() {
       await api.register(rotasClientes, { prefix: '/clientes' });
       await api.register(rotasOS, { prefix: '/os' });
       await api.register(rotasContratos, { prefix: '/contratos' });
-      await api.register(rotasEstoque, { prefix: '/estoque' });
-      await api.register(rotasFinanceiro, { prefix: '/financeiro' });
       await api.register(rotasCatalogo, { prefix: '/catalogo' });
       await api.register(rotasEquipe, { prefix: '/equipe' });
       await api.register(rotasRelatorios, { prefix: '/relatorios' });

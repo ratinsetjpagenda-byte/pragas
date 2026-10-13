@@ -4,12 +4,11 @@ import { prisma } from '../src/lib/prisma.js';
 
 /**
  * O fluxo que prova a ida do técnico ao cliente:
- *  check-in no local → produto controlado só com QR do lote lido no local →
- *  todos os pontos com QR lidos no local → assinatura → conclusão.
+ *  check-in no local → todos os pontos com QR lidos no local →
+ *  assinatura → conclusão.
  */
 let TEC: string;
 let OS: string;
-let lote: { id: string; codigoQR: string };
 let pontos: { codigoQR: string }[];
 
 afterAll(fechar);
@@ -21,8 +20,6 @@ beforeAll(async () => {
     (o: { cliente: { nome: string }; status: string }) => o.cliente.nome === 'Supermercado Rede Norte' && o.status === 'AGENDADO',
   );
   OS = alvo.id;
-  const produtos = await chamar('GET', '/catalogo/produtos', TEC);
-  lote = produtos.corpo.find((p: { nome: string }) => p.nome === 'Racumin Pasta').lotes[0];
 });
 
 describe('check-in', () => {
@@ -42,65 +39,11 @@ describe('check-in', () => {
     expect(r.status).toBe(200);
     expect(r.corpo.status).toBe('EM_ANDAMENTO');
     // Regressão: a resposta da ação tem o MESMO formato da consulta. Antes vinha sem
-    // pontosDoLocal/pendencias (o app de campo quebrava) e com valores para o técnico.
+    // pontosDoLocal/pendencias e o app de campo quebrava.
     expect(Array.isArray(r.corpo.pontosDoLocal)).toBe(true);
     expect(Array.isArray(r.corpo.pendencias)).toBe(true);
-    expect(r.corpo.valor).toBeUndefined();
-    expect(r.corpo.parcelas).toBeUndefined();
     pontos = (await chamar('GET', `/os/${OS}`, TEC)).corpo.pontosDoLocal;
     expect(pontos).toHaveLength(4);
-  });
-});
-
-describe('produto controlado com QR', () => {
-  it('não lança sem escanear o QR', async () => {
-    const r = await chamar('POST', `/os/${OS}/produtos`, TEC, { loteId: lote.id, quantidade: 50 });
-    expect(r.status).toBe(409);
-    expect(r.corpo.erro.mensagem).toMatch(/escaneie o QR/);
-  });
-
-  it('QR do lote lido longe do cliente não vale', async () => {
-    const r = await chamar('POST', `/os/${OS}/produtos`, TEC, { codigoQR: lote.codigoQR, quantidade: 50, ...LONGE });
-    expect(r.status).toBe(409);
-  });
-
-  it('QR que não é de nenhum lote é recusado', async () => {
-    const r = await chamar('POST', `/os/${OS}/produtos`, TEC, { codigoQR: 'RAT-LT-FALSO', quantidade: 50, ...NO_LOCAL });
-    expect(r.status).toBe(422);
-  });
-
-  it('QR lido no local é aceito, grava a evidência e baixa do carro do técnico', async () => {
-    const antes = await chamar('GET', '/estoque/meu-veiculo', TEC);
-    const saldoAntes = antes.corpo.itens.find((i: { loteId: string }) => i.loteId === lote.id).quantidade;
-
-    const r = await chamar('POST', `/os/${OS}/produtos`, TEC, { codigoQR: lote.codigoQR, quantidade: 50, ...NO_LOCAL });
-    expect(r.status).toBe(201);
-    const lancado = r.corpo.produtos.find((p: { loteId: string }) => p.loteId === lote.id);
-    expect(lancado.qrLidoEm).toBeTruthy();
-    expect(lancado.qrDistanciaM).toBeLessThan(300);
-
-    const depois = await chamar('GET', '/estoque/meu-veiculo', TEC);
-    const saldoDepois = depois.corpo.itens.find((i: { loteId: string }) => i.loteId === lote.id).quantidade;
-    expect(saldoAntes - saldoDepois).toBe(50);
-  });
-
-  it('não deixa lançar mais do que existe no carro', async () => {
-    const r = await chamar('POST', `/os/${OS}/produtos`, TEC, { codigoQR: lote.codigoQR, quantidade: 999_999, ...NO_LOCAL });
-    expect(r.status).toBe(409);
-    expect(r.corpo.erro.mensagem).toMatch(/Saldo insuficiente/);
-  });
-
-  it('dois lançamentos simultâneos não deixam o estoque negativo', async () => {
-    const veiculo = await prisma.centroEstoque.findFirstOrThrow({ where: { responsavel: { email: 'gilson@ratinset.com.br' } } });
-    const saldo = await prisma.estoqueSaldo.findFirstOrThrow({ where: { centroId: veiculo.id, loteId: lote.id } });
-    // Pede, em paralelo, exatamente o saldo inteiro duas vezes: só uma pode passar.
-    const [a, b] = await Promise.all([
-      chamar('POST', `/os/${OS}/produtos`, TEC, { codigoQR: lote.codigoQR, quantidade: saldo.quantidade, ...NO_LOCAL }),
-      chamar('POST', `/os/${OS}/produtos`, TEC, { codigoQR: lote.codigoQR, quantidade: saldo.quantidade, ...NO_LOCAL }),
-    ]);
-    expect([a.status, b.status].sort()).toEqual([201, 409]);
-    const final = await prisma.estoqueSaldo.findFirstOrThrow({ where: { centroId: veiculo.id, loteId: lote.id } });
-    expect(final.quantidade).toBe(0);
   });
 });
 
@@ -143,7 +86,7 @@ describe('conclusão', () => {
     expect(r.corpo.erro.detalhes.pendencias.join(' ')).toMatch(/assinatura/);
   });
 
-  it('com tudo preenchido fecha, e depois não aceita mais lançamentos', async () => {
+  it('com tudo preenchido fecha, e depois não aceita mais leituras', async () => {
     // Nome sem o desenho não vale como assinatura.
     const soNome = await chamar('POST', `/os/${OS}/assinatura`, TEC, { nome: 'Fábio Lins' });
     expect(soNome.status).toBe(422);
@@ -155,7 +98,9 @@ describe('conclusão', () => {
     expect(r.status).toBe(200);
     expect(r.corpo.status).toBe('CONCLUIDO');
 
-    const depois = await chamar('POST', `/os/${OS}/produtos`, TEC, { codigoQR: lote.codigoQR, quantidade: 1, ...NO_LOCAL });
+    const depois = await chamar('POST', `/os/${OS}/leituras`, TEC, {
+      codigoQR: pontos[0]!.codigoQR, condicao: 'Intacta', acao: 'Nenhuma', ...NO_LOCAL,
+    });
     expect(depois.status).toBe(409);
   });
 
@@ -183,7 +128,7 @@ describe('agendamento', () => {
     expect(r.corpo.erro.detalhes.conflitos.length).toBeGreaterThan(0);
   });
 
-  it('agenda, gera número sequencial e divide parcelas sem perder centavo', async () => {
+  it('agenda e gera número sequencial por empresa', async () => {
     const oper = await entrar('jandouglas@ratinset.com.br');
     const cliente = await prisma.cliente.findFirstOrThrow({ where: { nome: 'Pousada Sol Nascente' }, include: { enderecos: true } });
     const tipo = await prisma.tipoServico.findFirstOrThrow({ where: { nome: 'Sanitização' } });
@@ -192,11 +137,10 @@ describe('agendamento', () => {
 
     const r = await chamar('POST', '/os', oper, {
       clienteId: cliente.id, enderecoId: cliente.enderecos[0]!.id, tipoServicoId: tipo.id, tecnicoId: tecnico.id,
-      dataAgendada: quando.toISOString(), valorCentavos: 100000, formaPagamento: 'BOLETO', parcelas: 3,
+      dataAgendada: quando.toISOString(),
     });
     expect(r.status).toBe(201);
-    const parcelas = r.corpo.parcelas as { valor: number }[];
-    expect(parcelas).toHaveLength(3);
-    expect(parcelas.reduce((s, p) => s + p.valor, 0)).toBe(100000); // 33334 + 33333 + 33333
+    expect(r.corpo.numero).toBeGreaterThan(10000);
+    expect(r.corpo.cliente.nome).toBe('Pousada Sol Nascente');
   });
 });

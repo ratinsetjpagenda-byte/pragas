@@ -203,3 +203,30 @@ Depois o que depende de decisão ou de infraestrutura:
 6. Fotos na conclusão (item 9)
 7. Reforma do estoque (item 10) — só depois da pergunta 5 respondida
 8. Módulo de contratos com modelo e variáveis (item 7)
+
+---
+
+## 7. Virada para CRM (13/10/2026)
+
+**Este documento descreve um ERP e ficou histórico.** O sistema passou a ser um CRM:
+saíram os módulos de estoque, de produto aplicado e o financeiro inteiro.
+
+O que isso faz com as decisões acima:
+
+| # | Decisão de 01/10 | Situação depois da virada |
+|---|---|---|
+| 1 a 3 | Endereço na agenda, rota fora do cadastro, busca por telefone | ✅ continuam valendo |
+| 4 e 5 | Preço sai do catálogo, valor vai para a OS | **sem efeito** — a OS não tem mais valor nenhum |
+| 6 | RT como configuração da empresa | ✅ continua valendo |
+| 7 | Contratos com modelo e variáveis | continua a fazer, e agora é mais central |
+| 8 | QR só do porta-isca, não do lote | ✅ resolvido por consequência: o QR de lote saiu com o módulo de produto |
+| 9 | Conclusão exige assinatura + foto + QR lidos | assinatura e QR ✅; **foto ainda falta** |
+| 10 | Tirar estoque por veículo | ✅ saiu — e o módulo de estoque inteiro foi com ele |
+| 11 | Hierarquia de permissões | ✅ continua valendo, mas "gerente não dá baixa" perdeu o objeto |
+
+As perguntas em aberto da seção 4 que a virada **respondeu**: a 2 (gatilho do QR
+continua sendo o tipo de serviço) e a 5 (o estoque saiu inteiro). A 1, a 3 e a 4
+seguem abertas. A 6 (fotos) e a 7 (permissões) também.
+
+Perguntas **novas** que a virada abriu estão na seção 4 de [PENDENCIAS.md](PENDENCIAS.md) —
+a mais importante é se o laudo sanitário sobrevive sem a rastreabilidade de lote.

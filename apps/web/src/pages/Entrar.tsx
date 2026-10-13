@@ -37,11 +37,11 @@ export default function Entrar() {
         <div className="relative max-w-md">
           <div className="mb-7 h-1.5 w-14 rounded-full bg-brand-500" />
           <h2 className="text-4xl font-extrabold leading-[1.1] tracking-tight">
-            Agenda, OS, estoque e cobrança — <span className="text-brand-500">um sistema só.</span>
+            Clientes, contratos e a prova de cada visita — <span className="text-brand-500">um sistema só.</span>
           </h2>
           <p className="mt-5 leading-relaxed text-ink-300">
-            Agendar já cria a Ordem de Serviço. O técnico comprova a ida escaneando o QR no local,
-            o produto sai do estoque do carro e a cobrança nasce sozinha.
+            Agendar já cria a Ordem de Serviço. O técnico comprova a ida escaneando o QR
+            de cada ponto no local, com GPS — e a ordem não fecha sem assinatura do cliente.
           </p>
         </div>
         <div className="relative text-xs text-ink-400">João Pessoa/PB</div>

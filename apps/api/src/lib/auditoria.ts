@@ -3,7 +3,7 @@ import { prisma } from './prisma.js';
 import { logger } from './logger.js';
 
 /**
- * Trilha de auditoria das ações que mexem em dinheiro, estoque ou execução.
+ * Trilha de auditoria das ações que mexem em cadastro, agenda ou execução.
  * Nunca derruba a operação: se a auditoria falhar, registra no log e segue.
  */
 export async function auditar(

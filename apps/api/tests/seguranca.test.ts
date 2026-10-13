@@ -87,10 +87,10 @@ describe('permissões por papel', () => {
     expect((await chamar('GET', '/equipe', await entrar('divaldo@ratinset.com.br'))).status).toBe(200);
   });
 
-  it('técnico não acessa financeiro nem clientes', async () => {
+  it('técnico não acessa a carteira de clientes nem os relatórios', async () => {
     const tec = await entrar('gilson@ratinset.com.br');
-    expect((await chamar('GET', '/financeiro/parcelas', tec)).status).toBe(403);
     expect((await chamar('GET', '/clientes', tec)).status).toBe(403);
+    expect((await chamar('GET', '/relatorios/painel', tec)).status).toBe(403);
   });
 
   it('técnico só enxerga as próprias OS e recebe 404 nas dos outros', async () => {
@@ -140,15 +140,6 @@ describe('validação e borda', () => {
       tipo: 'PF', documento: '111.111.111-11', nome: 'Teste',
     });
     expect(r.status).toBe(422);
-  });
-
-  it('webhook do Asaas recusa token errado', async () => {
-    const r = await (await api()).inject({
-      method: 'POST', url: '/api/v1/financeiro/webhooks/asaas',
-      headers: { 'asaas-access-token': 'token-errado-de-mesmo-tamanho-xx' },
-      payload: { event: 'PAYMENT_RECEIVED', payment: { id: 'pay_1' } },
-    });
-    expect(r.statusCode).toBe(401);
   });
 
   it('cabeçalhos de segurança estão presentes', async () => {

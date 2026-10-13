@@ -36,7 +36,6 @@ Cada item marcado ✅ tem teste automatizado (`apps/api/tests`) ou foi conferido
 | Produto controlado **não é lançado sem ler o QR do lote** | ✅ teste |
 | Código **digitado** (etiqueta danificada) fica marcado e aparece à parte no relatório de presença | ✅ teste |
 | Coordenadas do endereço só podem ser definidas pelo **escritório** (o técnico poderia registrar a posição errada) e toda alteração é auditada | ✅ teste |
-| Estoque debitado com checagem atômica: **dois lançamentos simultâneos não deixam saldo negativo** | ✅ teste de concorrência |
 
 **Limite honesto:** GPS de celular pode ser falsificado com app de "localização simulada" em Android com modo desenvolvedor.
 O conjunto QR + GPS + horário + assinatura torna a fraude trabalhosa e deixa rastro, mas não impossível.
@@ -53,7 +52,6 @@ O relatório de presença existe para enxergar padrões (leituras sempre digitad
 | Containers sem root, filesystem só-leitura, `no-new-privileges`, `cap_drop: ALL` | ✅ |
 | Origem fora da lista de CORS não recebe cabeçalho (e não gera erro 500) | ✅ teste |
 | Limite de tamanho do corpo (1 MB) e timeouts no nginx | configurado |
-| Webhook do Asaas autenticado por token comparado em **tempo constante** | ✅ teste |
 | A API **recusa subir em produção** com o segredo de exemplo | ✅ conferido |
 
 ## Dados e logs
@@ -65,7 +63,7 @@ O relatório de presença existe para enxergar padrões (leituras sempre digitad
 | Erro interno não devolve SQL, stack ou nome de coluna — só mensagem e código para o suporte | ✅ teste |
 | Senha, token, cookie e hash **redigidos** antes de chegar ao log | ✅ zero ocorrências da senha no log de produção |
 | `x-request-id` vindo de fora só é aceito com formato de id (impede injetar linhas falsas no log) | ✅ teste |
-| Auditoria de ações sensíveis: baixa manual, reagendamento, cancelamento, conclusão, estoque, coordenadas, equipe | ✅ |
+| Auditoria de ações sensíveis: reagendamento, cancelamento, conclusão, leitura de QR, coordenadas, equipe | ✅ |
 | Dinheiro em centavos e quantidades em centésimos — sem erro de arredondamento de float | |
 | Nada de negócio é apagado de verdade (soft delete) | |
 | Backup diário com checagem de dump vazio | ✅ restaurado e conferido |

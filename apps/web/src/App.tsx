@@ -6,7 +6,7 @@ import Layout from './components/Layout';
 import { Carregando } from './components/ui';
 import Entrar from './pages/Entrar';
 
-// Cada tela carrega sob demanda: o técnico no celular não baixa o código do financeiro.
+// Cada tela carrega sob demanda: o técnico no celular não baixa o código do escritório.
 const Painel = lazy(() => import('./pages/Painel'));
 const Agenda = lazy(() => import('./pages/Agenda'));
 const Ordens = lazy(() => import('./pages/Ordens'));
@@ -14,8 +14,6 @@ const OrdemDetalhe = lazy(() => import('./pages/OrdemDetalhe'));
 const Clientes = lazy(() => import('./pages/Clientes'));
 const ClienteFicha = lazy(() => import('./pages/ClienteFicha'));
 const Contratos = lazy(() => import('./pages/Contratos'));
-const Financeiro = lazy(() => import('./pages/Financeiro'));
-const Estoque = lazy(() => import('./pages/Estoque'));
 const Relatorios = lazy(() => import('./pages/Relatorios'));
 const Equipe = lazy(() => import('./pages/Equipe'));
 const Campo = lazy(() => import('./pages/campo/Campo'));
@@ -46,12 +44,10 @@ export default function App() {
           <Route path="agenda" element={<Agenda />} />
           <Route path="os" element={<Ordens />} />
           <Route path="os/:id" element={<OrdemDetalhe />} />
-          <Route path="estoque" element={<Estoque />} />
           <Route path="relatorios" element={<Relatorios />} />
           <Route path="clientes" element={<Protegida papeis={COMERCIAL}><Clientes /></Protegida>} />
           <Route path="clientes/:id" element={<Protegida papeis={COMERCIAL}><ClienteFicha /></Protegida>} />
           <Route path="contratos" element={<Protegida papeis={COMERCIAL}><Contratos /></Protegida>} />
-          <Route path="financeiro" element={<Protegida papeis={COMERCIAL}><Financeiro /></Protegida>} />
           <Route path="equipe" element={<Protegida papeis={['ADMIN']}><Equipe /></Protegida>} />
         </Route>
 

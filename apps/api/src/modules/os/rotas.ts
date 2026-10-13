@@ -5,7 +5,6 @@ import { contexto } from '../../plugins/auth.js';
 import { auditar } from '../../lib/auditoria.js';
 import { conferirPresenca } from '../../lib/geo.js';
 import { ErroNaoEncontrado, ErroRegra, ErroValidacao } from '../../lib/erros.js';
-import { movimentar } from '../estoque/servico.js';
 import {
   carregarOS,
   conflitosDoTecnico,
@@ -37,9 +36,6 @@ const agendarSchema = z.object({
   contratoId: z.string().optional(),
   dataAgendada: z.coerce.date(),
   duracaoMin: z.number().int().min(15).max(720).optional(),
-  valorCentavos: z.number().int().min(0).optional(),
-  formaPagamento: z.enum(['PIX', 'BOLETO']).default('PIX'),
-  parcelas: z.number().int().min(1).max(12).default(1),
   confirmacao: z.enum(['NAO_CONFIRMADO', 'CONFIRMADO_MANUAL', 'CONFIRMADO_EMAIL']).default('NAO_CONFIRMADO'),
   pragaIds: z.array(z.string()).max(30).default([]),
   observacoes: z.string().max(2000).optional(),
@@ -51,8 +47,7 @@ type UsuarioReq = ReturnType<typeof contexto>;
 /**
  * Formato ÚNICO de resposta da OS — usado pela consulta e por todas as ações.
  * Antes, as ações devolviam um formato menor: o app de campo substituía os dados
- * e quebrava ao ler pontosDoLocal/pendencias, e o técnico recebia valores que a
- * consulta escondia dele.
+ * e quebrava ao ler pontosDoLocal/pendencias.
  */
 async function responderOS(u: UsuarioReq, osId: string) {
   const os = await carregarOS(u, osId);
@@ -63,11 +58,7 @@ async function responderOS(u: UsuarioReq, osId: string) {
       })
     : [];
   const pendencias = os.status === 'EM_ANDAMENTO' ? await pendenciasParaConcluir(os.id) : [];
-  // Técnico não recebe valores (decisão pendente E30 com o cliente — padrão conservador).
-  const { valor, parcelas, ...resto } = os;
-  return u.papel === 'TECNICO'
-    ? { ...resto, pontosDoLocal, pendencias }
-    : { ...resto, valor, parcelas, pontosDoLocal, pendencias };
+  return { ...os, pontosDoLocal, pendencias };
 }
 
 export default async function rotasOS(app: FastifyInstance) {
@@ -109,9 +100,7 @@ export default async function rotasOS(app: FastifyInstance) {
         take: f.porPagina,
         select: {
           id: true, numero: true, tipoAgenda: true, dataAgendada: true, duracaoMin: true,
-          status: true, execucao: true, confirmacao: true, formaPagamento: true,
-          // Técnico não precisa ver valor na lista (decisão pendente E30 — padrão conservador).
-          valor: u.papel !== 'TECNICO',
+          status: true, execucao: true, confirmacao: true,
           cliente: { select: { id: true, nome: true } },
           endereco: { select: { logradouro: true, numero: true, bairro: true, lat: true, lng: true } },
           tipoServico: { select: { id: true, nome: true, exigeQR: true } },
@@ -167,17 +156,6 @@ export default async function rotasOS(app: FastifyInstance) {
       });
     }
 
-    // Não se cobra pela OS quando ela não é serviço (visita, reserva),
-    // quando o serviço já está pago pela mensalidade do contrato,
-    // ou quando quem agendou digitou valor zero de propósito.
-    const peloContrato = contrato?.faturamento === 'POR_CONTRATO';
-    const semCobranca = d.tipoAgenda !== 'SERVICO' || peloContrato || d.valorCentavos === 0;
-    if (!semCobranca && d.valorCentavos === undefined) {
-      throw ErroValidacao('Informe o valor do serviço — o catálogo não tem mais preço de tabela.');
-    }
-    const valor = semCobranca ? 0 : d.valorCentavos ?? 0;
-    const forma = semCobranca ? 'SEM_FATURAMENTO' : d.formaPagamento;
-
     const os = await prisma.$transaction(async (tx) => {
       const numero = await proximoNumero(tx, u.tenantId);
       const criada = await tx.ordemServico.create({
@@ -196,36 +174,10 @@ export default async function rotasOS(app: FastifyInstance) {
           duracaoMin: duracao,
           garantiaMeses: tipo.garantiaMes,
           confirmacao: d.confirmacao,
-          valor,
-          formaPagamento: forma,
-          parcelasQtd: d.parcelas,
           observacoes: d.observacoes,
           pragas: { create: d.pragaIds.map((pragaId) => ({ pragaId })) },
         },
       });
-
-      // Parcelas nascem com a OS. Divisão em centavos: a sobra vai na primeira,
-      // para a soma bater exatamente com o valor.
-      if (valor > 0) {
-        const base = Math.floor(valor / d.parcelas);
-        const sobra = valor - base * d.parcelas;
-        for (let i = 0; i < d.parcelas; i++) {
-          const venc = new Date(d.dataAgendada);
-          venc.setMonth(venc.getMonth() + i);
-          await tx.parcela.create({
-            data: {
-              tenantId: u.tenantId,
-              ordemId: criada.id,
-              contratoId: d.contratoId,
-              clienteId: d.clienteId,
-              numero: `${i + 1}/${d.parcelas}`,
-              vencimento: venc,
-              valor: base + (i === 0 ? sobra : 0),
-              forma,
-            },
-          });
-        }
-      }
       return criada;
     });
 
@@ -298,109 +250,6 @@ export default async function rotasOS(app: FastifyInstance) {
       data: { status: 'EM_ANDAMENTO', checkinEm: new Date(), checkinLat: g.lat, checkinLng: g.lng },
     });
     await auditar(req, { acao: 'os.checkin', entidade: 'OrdemServico', entidadeId: os.id, depois: g });
-    return responderOS(u, os.id);
-  });
-
-  // ─── CAMPO: PRODUTO APLICADO ─────────────────────────────────
-  /**
-   * Lança o produto e baixa do estoque do veículo do técnico, na mesma transação.
-   * Se o produto exige QR, o código lido tem que ser o do lote informado
-   * e a leitura tem que acontecer no local — é a prova da ida.
-   */
-  app.post('/:id/produtos', { preHandler: [campo] }, async (req, rep) => {
-    const u = contexto(req);
-    const { id: osId } = id.parse(req.params);
-    const d = z
-      .object({
-        loteId: z.string().optional(),
-        codigoQR: z.string().max(120).optional(), // quando vem da câmera, o lote é resolvido pelo QR
-        manual: z.boolean().default(false),       // código digitado (etiqueta danificada)
-        quantidade: z.number().int().positive().max(10_000_00),
-        dose: z.string().max(80).optional(),
-        diluente: z.string().max(80).optional(),
-        equipamentoId: z.string().optional(),
-        ...coords,
-      })
-      .refine((x) => x.loteId || x.codigoQR, { message: 'Informe o lote ou escaneie o QR.' })
-      .parse(req.body);
-
-    const os = await carregarOS(u, osId);
-    exigirStatus(os.status, ['EM_ANDAMENTO'], 'lançar produto em');
-
-    const lote = await prisma.lote.findFirst({
-      where: {
-        tenantId: u.tenantId,
-        ...(d.codigoQR ? { codigoQR: d.codigoQR } : { id: d.loteId }),
-      },
-      include: { produto: true },
-    });
-    if (!lote) {
-      throw ErroValidacao(d.codigoQR ? 'Este QR não corresponde a nenhum lote cadastrado.' : 'Lote não encontrado.');
-    }
-    if (d.codigoQR && d.loteId && d.loteId !== lote.id) {
-      throw ErroRegra('O QR escaneado não é do lote selecionado. Confira o frasco.');
-    }
-    if (lote.validade && lote.validade < new Date()) {
-      throw ErroRegra(`O lote ${lote.codigo} está vencido desde ${lote.validade.toLocaleDateString('pt-BR')}.`);
-    }
-
-    // Produto controlado sem leitura de QR não entra.
-    let distancia: number | null = null;
-    const lidoPorQR = Boolean(d.codigoQR);
-    if (lote.produto.exigeQR) {
-      if (!lidoPorQR) {
-        throw ErroRegra(`${lote.produto.nome} é controlado: escaneie o QR do lote no local para lançar.`);
-      }
-      distancia = conferirPresenca(os.endereco, d);
-    }
-
-    // O técnico da OS consome do veículo dele, não de quem estiver logado (ex.: admin).
-    const veiculo = await prisma.centroEstoque.findFirst({
-      where: { tenantId: u.tenantId, responsavelId: os.tecnicoId, tipo: 'VEICULO', ativo: true },
-    });
-    if (!veiculo) throw ErroRegra('Este técnico não tem veículo de estoque cadastrado.');
-
-    const aplicado = await prisma.$transaction(async (tx) => {
-      await movimentar(tx, {
-        tenantId: u.tenantId, tipo: 'CONSUMO', produtoId: lote.produtoId, loteId: lote.id,
-        quantidade: d.quantidade, origemId: veiculo.id, ordemId: os.id, usuarioId: u.id,
-      });
-      return tx.oSProduto.create({
-        data: {
-          ordemId: os.id, produtoId: lote.produtoId, loteId: lote.id, quantidade: d.quantidade,
-          dose: d.dose ?? lote.produto.dosePadrao, diluente: d.diluente ?? lote.produto.diluentePadrao,
-          equipamentoId: d.equipamentoId,
-          ...(lidoPorQR ? { qrLidoEm: new Date(), qrLat: d.lat, qrLng: d.lng, qrDistanciaM: distancia, qrManual: d.manual } : {}),
-        },
-      });
-    });
-
-    await auditar(req, { acao: 'os.produto', entidade: 'OrdemServico', entidadeId: os.id, depois: aplicado });
-    return rep.status(201).send(await responderOS(u, os.id));
-  });
-
-  app.delete('/:id/produtos/:produtoOsId', { preHandler: [campo] }, async (req) => {
-    const u = contexto(req);
-    const p = z.object({ id: z.string(), produtoOsId: z.string() }).parse(req.params);
-    const os = await carregarOS(u, p.id);
-    exigirStatus(os.status, ['EM_ANDAMENTO'], 'remover produto de');
-
-    const item = os.produtos.find((x) => x.id === p.produtoOsId);
-    if (!item) throw ErroNaoEncontrado('Produto lançado');
-
-    const veiculo = await prisma.centroEstoque.findFirstOrThrow({
-      where: { tenantId: u.tenantId, responsavelId: os.tecnicoId, tipo: 'VEICULO' },
-    });
-
-    // Desfazer lançamento devolve ao carro — o estoque não pode "sumir".
-    await prisma.$transaction(async (tx) => {
-      await movimentar(tx, {
-        tenantId: u.tenantId, tipo: 'AJUSTE', produtoId: item.produtoId, loteId: item.loteId,
-        quantidade: item.quantidade, destinoId: veiculo.id, ordemId: os.id, usuarioId: u.id,
-        observacao: `Estorno de lançamento na OS #${os.numero}`,
-      });
-      await tx.oSProduto.delete({ where: { id: item.id } });
-    });
     return responderOS(u, os.id);
   });
 
@@ -481,19 +330,11 @@ export default async function rotasOS(app: FastifyInstance) {
       throw ErroRegra('Ainda falta concluir alguns itens antes de fechar a OS.', { pendencias: faltas });
     }
 
-    const pagoNaHora = os.formaPagamento === 'PIX';
-
     await prisma.$transaction(async (tx) => {
       await tx.ordemServico.update({
         where: { id: os.id },
         data: { status: 'CONCLUIDO', execucao: 'EXECUTADO', checkoutEm: new Date(), verificacoes: d.verificacoes },
       });
-      if (pagoNaHora) {
-        await tx.parcela.updateMany({
-          where: { ordemId: os.id, estado: 'A_VENCER', numero: { startsWith: '1/' } },
-          data: { estado: 'PAGO', pagoEm: new Date() },
-        });
-      }
       // Execução conta no Plano de Ação do contrato.
       if (os.contratoId) {
         await tx.planoAcaoItem.updateMany({
@@ -515,13 +356,10 @@ export default async function rotasOS(app: FastifyInstance) {
     const os = await carregarOS(u, osId);
     exigirStatus(os.status, ['AGENDADO', 'EM_ANDAMENTO'], 'marcar como não executada');
 
-    await prisma.$transaction([
-      prisma.ordemServico.update({
-        where: { id: os.id },
-        data: { status: 'NAO_EXECUTADO', execucao: 'NAO_EXECUTADO', motivoNaoExecucao: motivo, checkoutEm: new Date() },
-      }),
-      prisma.parcela.updateMany({ where: { ordemId: os.id, estado: 'A_VENCER' }, data: { estado: 'CANCELADO' } }),
-    ]);
+    await prisma.ordemServico.update({
+      where: { id: os.id },
+      data: { status: 'NAO_EXECUTADO', execucao: 'NAO_EXECUTADO', motivoNaoExecucao: motivo, checkoutEm: new Date() },
+    });
     await auditar(req, { acao: 'os.nao_executar', entidade: 'OrdemServico', entidadeId: os.id, depois: { motivo } });
     return responderOS(u, os.id);
   });
@@ -533,10 +371,10 @@ export default async function rotasOS(app: FastifyInstance) {
     const os = await carregarOS(u, osId);
     exigirStatus(os.status, ['AGENDADO'], 'cancelar');
 
-    await prisma.$transaction([
-      prisma.ordemServico.update({ where: { id: os.id }, data: { status: 'CANCELADO', motivoNaoExecucao: motivo } }),
-      prisma.parcela.updateMany({ where: { ordemId: os.id, estado: 'A_VENCER' }, data: { estado: 'CANCELADO' } }),
-    ]);
+    await prisma.ordemServico.update({
+      where: { id: os.id },
+      data: { status: 'CANCELADO', motivoNaoExecucao: motivo },
+    });
     await auditar(req, { acao: 'os.cancelar', entidade: 'OrdemServico', entidadeId: os.id, depois: { motivo } });
     return responderOS(u, os.id);
   });

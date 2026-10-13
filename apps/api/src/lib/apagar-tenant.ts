@@ -21,23 +21,14 @@ export async function apagarTenant(prisma: PrismaClient, tenantId: string) {
     [
       // Filhos da OS
       prisma.oSLeitura.deleteMany({ where: daOS }),
-      prisma.oSProduto.deleteMany({ where: daOS }),
       prisma.oSFoto.deleteMany({ where: daOS }),
       prisma.oSPraga.deleteMany({ where: daOS }),
-      // O que referencia a OS
-      // Antes das parcelas: o histórico aponta para elas.
-      prisma.eventoWebhook.deleteMany({ where: { tenantId } }),
-      prisma.parcela.deleteMany({ where: { tenantId } }),
-      prisma.movimentoEstoque.deleteMany({ where: { tenantId } }),
       prisma.ordemServico.deleteMany({ where: { tenantId } }),
       // Contratos
       prisma.planoAcaoItem.deleteMany({ where: { contrato: { tenantId } } }),
       prisma.contrato.deleteMany({ where: { tenantId } }),
-      // Estoque e campo
-      prisma.estoqueSaldo.deleteMany({ where: { tenantId } }),
+      // Pontos com QR
       prisma.pontoQR.deleteMany({ where: { tenantId } }),
-      prisma.lote.deleteMany({ where: { tenantId } }),
-      prisma.produto.deleteMany({ where: { tenantId } }),
       // O resto (clientes, usuários, catálogos, auditoria) sai pela cascata do tenant
       prisma.tenant.delete({ where: { id: tenantId } }),
     ],

@@ -4,10 +4,10 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import type { OSDetalhe } from '../lib/tipos';
-import { brl, data, dataHora, documento, hora, qtd } from '../lib/formato';
-import { CaixaErro, Campo, Carregando, Chip, Modal, Secao, SeloConfirmacao, SeloParcela, SeloStatus, useToast } from '../components/ui';
+import { dataHora, documento, hora } from '../lib/formato';
+import { CaixaErro, Campo, Carregando, Chip, Modal, Secao, SeloConfirmacao, SeloStatus, useToast } from '../components/ui';
 
-type Aba = 'dados' | 'execucao' | 'aplicacao' | 'financeiro';
+type Aba = 'dados' | 'execucao' | 'aplicacao';
 
 export default function OrdemDetalhe() {
   const { id } = useParams();
@@ -31,8 +31,7 @@ export default function OrdemDetalhe() {
   const contato = o.cliente.contatos.find((c) => c.paraOS) ?? o.cliente.contatos[0];
   const pontosLidos = new Set(o.leituras.map((l) => l.ponto.id));
 
-  const abas: [Aba, string][] = [['dados', 'Dados'], ['execucao', 'Execução'], ['aplicacao', 'Aplicação']];
-  if (o.parcelas) abas.push(['financeiro', 'Financeiro']);
+  const abas: [Aba, string][] = [['dados', 'Dados'], ['execucao', 'Execução'], ['aplicacao', 'Pontos QR']];
 
   return (
     <>
@@ -110,27 +109,6 @@ export default function OrdemDetalhe() {
 
           {aba === 'aplicacao' && (
             <>
-              <Secao titulo="Produtos aplicados">
-                {o.produtos.length === 0 ? <p className="text-sm text-ink-400">Nenhum produto lançado ainda — o técnico lança pelo celular.</p> : (
-                  <div className="overflow-x-auto rounded-xl border border-ink-200">
-                    <table className="tb">
-                      <thead><tr><th>Produto</th><th>Lote</th><th>Qtd.</th><th>Dose</th><th>Comprovação</th></tr></thead>
-                      <tbody>{o.produtos.map((p) => (
-                        <tr key={p.id}>
-                          <td className="font-semibold text-ink-900">{p.produto.nome}</td>
-                          <td className="font-mono text-xs">{p.lote.codigo}<span className="block text-[10px] text-ink-400">val. {data(p.lote.validade)}</span></td>
-                          <td className="num font-bold">{qtd(p.quantidade)} {p.produto.unidade}</td>
-                          <td className="text-xs">{p.dose ?? '—'}</td>
-                          <td className="text-xs">{p.qrLidoEm
-                            ? <span className="font-semibold text-ink-900">✓ QR {p.qrManual ? 'digitado' : 'escaneado'} {hora(p.qrLidoEm)}{p.qrDistanciaM != null && <span className="font-normal text-ink-400"> · {p.qrDistanciaM} m</span>}{p.qrManual && <span className="ml-1.5"><Chip>etiqueta danificada</Chip></span>}</span>
-                            : p.produto.exigeQR ? <Chip>sem QR</Chip> : <span className="text-ink-400">não exige</span>}</td>
-                        </tr>))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </Secao>
-
               {o.tipoServico.exigeQR && (
                 <Secao titulo="Pontos com QR" extra={<span className="num text-xs font-bold text-ink-900">{o.leituras.length}/{o.pontosDoLocal.length} lidos</span>}>
                   <div className="overflow-x-auto rounded-xl border border-ink-200">
@@ -154,25 +132,6 @@ export default function OrdemDetalhe() {
                 </Secao>
               )}
             </>
-          )}
-
-          {aba === 'financeiro' && o.parcelas && (
-            <Secao titulo="Parcelas">
-              <div className="mb-4 grid gap-4 sm:grid-cols-3">
-                <Campo rotulo="Valor" valor={brl(o.valor)} />
-                <Campo rotulo="Pagamento" valor={o.formaPagamento} />
-              </div>
-              {o.parcelas.length === 0 ? <p className="text-sm text-ink-400">Sem cobrança (visita, garantia ou faturado pelo contrato).</p> : (
-                <div className="overflow-x-auto rounded-xl border border-ink-200">
-                  <table className="tb">
-                    <thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Situação</th></tr></thead>
-                    <tbody>{o.parcelas.map((p) => (
-                      <tr key={p.id}><td className="num font-bold">{p.numero}</td><td className="num">{data(p.vencimento)}</td><td className="num font-bold">{brl(p.valor)}</td><td><SeloParcela s={p.estado} /></td></tr>
-                    ))}</tbody>
-                  </table>
-                </div>
-              )}
-            </Secao>
           )}
 
           {acao.error && <CaixaErro erro={acao.error} />}

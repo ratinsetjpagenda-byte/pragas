@@ -3,16 +3,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import type { OSResumo, Paginado } from '../lib/tipos';
-import { brl, cap1, hora, nomeCurto, pl } from '../lib/formato';
+import { cap1, hora, nomeCurto, pl } from '../lib/formato';
 import { Avatar, Cabecalho, CaixaErro, Carregando, Kpi, SeloConfirmacao, SeloStatus, Vazio } from '../components/ui';
 
 interface Painel {
-  atendimentosHoje: number; concluidosHoje: number; faturadoHoje: number; aReceber: number;
-  emAtraso: { valor: number; parcelas: number }; naoConfirmadasHoje: number;
-}
-interface Alertas {
-  abaixoDoMinimo: { nome: string }[];
-  lotesVencendo: { codigo: string; produto: string; vencido: boolean }[];
+  atendimentosHoje: number; concluidosHoje: number; naoConfirmadasHoje: number;
+  prospectos: number; clientesAtivos: number; contratosVencendo: number;
 }
 
 export default function Painel() {
@@ -27,7 +23,6 @@ export default function Painel() {
     queryFn: () => api<Paginado<OSResumo>>(`/os?de=${inicio.toISOString()}&ate=${fim.toISOString()}&porPagina=200`),
     refetchInterval: 60_000, // o escritório vê o campo andar sem apertar F5
   });
-  const alertas = useQuery({ queryKey: ['estoque', 'alertas'], queryFn: () => api<Alertas>('/estoque/alertas') });
 
   const dataExtenso = cap1(new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
   const p = painel.data;
@@ -45,9 +40,8 @@ export default function Painel() {
 
   const avisos: { texto: string; para: string; acao: string }[] = [];
   if (p?.naoConfirmadasHoje) avisos.push({ texto: `${pl(p.naoConfirmadasHoje, 'atendimento', 'atendimentos')} de hoje sem confirmação do cliente`, para: '/agenda', acao: 'Ver agenda' });
-  if (p?.emAtraso.parcelas) avisos.push({ texto: `${pl(p.emAtraso.parcelas, 'parcela', 'parcelas')} em atraso — ${brl(p.emAtraso.valor)}`, para: '/financeiro', acao: 'Cobrar' });
-  if (alertas.data?.abaixoDoMinimo.length) avisos.push({ texto: `${pl(alertas.data.abaixoDoMinimo.length, 'produto', 'produtos')} abaixo do estoque mínimo`, para: '/estoque', acao: 'Ver estoque' });
-  if (alertas.data?.lotesVencendo.length) avisos.push({ texto: `${pl(alertas.data.lotesVencendo.length, 'lote vence', 'lotes vencem')} em até 90 dias`, para: '/estoque', acao: 'Ver lotes' });
+  if (p?.contratosVencendo) avisos.push({ texto: `${pl(p.contratosVencendo, 'contrato vence', 'contratos vencem')} nos próximos 60 dias`, para: '/contratos', acao: 'Renovar' });
+  if (p?.prospectos) avisos.push({ texto: `${pl(p.prospectos, 'prospecto', 'prospectos')} sem contrato fechado`, para: '/clientes', acao: 'Ver carteira' });
 
   return (
     <>
@@ -59,8 +53,8 @@ export default function Painel() {
         <Kpi titulo="Atendimentos hoje" valor={p?.atendimentosHoje ?? '—'} rodape={p ? `${pl(p.concluidosHoje, 'concluído', 'concluídos')}` : undefined} />
         <Kpi titulo="Executados" valor={p ? `${p.concluidosHoje}/${p.atendimentosHoje}` : '—'}
           rodape={p?.atendimentosHoje ? `${Math.round((p.concluidosHoje / p.atendimentosHoje) * 100)}% do dia` : undefined} />
-        <Kpi titulo="Faturado hoje" valor={p ? brl(p.faturadoHoje) : '—'} rodape="OS executadas" />
-        <Kpi titulo="A receber" valor={p ? brl(p.aReceber) : '—'} rodape={p ? `${brl(p.emAtraso.valor)} em atraso` : undefined} destaque />
+        <Kpi titulo="Clientes ativos" valor={p?.clientesAtivos ?? '—'} rodape={p ? `${pl(p.prospectos, 'prospecto', 'prospectos')} na carteira` : undefined} />
+        <Kpi titulo="Contratos a vencer" valor={p?.contratosVencendo ?? '—'} rodape="nos próximos 60 dias" destaque />
       </div>
 
       {avisos.length > 0 && (
@@ -83,7 +77,7 @@ export default function Painel() {
           ) : (
             <div className="overflow-x-auto">
               <table className="tb">
-                <thead><tr><th>Hora</th><th>Cliente</th><th>Serviço</th><th>Técnico</th><th>Status</th><th className="text-right">Valor</th></tr></thead>
+                <thead><tr><th>Hora</th><th>Cliente</th><th>Serviço</th><th>Técnico</th><th>Status</th></tr></thead>
                 <tbody>
                   {itens.map((o) => (
                     <tr key={o.id} onClick={() => navegar(`/os/${o.id}`)} className="cursor-pointer">
@@ -94,7 +88,6 @@ export default function Painel() {
                       <td className="text-ink-600">{o.tipoServico.nome}</td>
                       <td><span className="inline-flex items-center gap-2" title={o.tecnico.nome}><Avatar nome={o.tecnico.nome} /><span className="hidden text-xs text-ink-600 xl:inline">{nomeCurto(o.tecnico.nome)}</span></span></td>
                       <td><SeloStatus s={o.status} /></td>
-                      <td className="num whitespace-nowrap text-right font-bold text-ink-900">{o.valor === undefined ? '—' : o.valor === 0 && o.contrato ? <span className="text-xs font-semibold text-ink-400">no contrato</span> : brl(o.valor)}</td>
                     </tr>
                   ))}
                 </tbody>

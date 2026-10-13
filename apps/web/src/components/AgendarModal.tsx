@@ -27,7 +27,7 @@ export default function AgendarModal({ aberto, aoFechar, inicial }: {
   const [f, setF] = useState({
     clienteId: inicial?.clienteId ?? '', enderecoId: '', tipoServicoId: '', tecnicoId: inicial?.tecnicoId ?? '',
     data: inicial?.data ?? isoLocal(new Date()), hora: '09:00',
-    valorReais: '', formaPagamento: 'PIX', parcelas: 1, confirmacao: 'NAO_CONFIRMADO', observacoes: '',
+    confirmacao: 'NAO_CONFIRMADO', observacoes: '',
   });
   const mudar = (campo: keyof typeof f, valor: string | number) => setF((x) => ({ ...x, [campo]: valor }));
 
@@ -69,8 +69,7 @@ export default function AgendarModal({ aberto, aoFechar, inicial }: {
       corpo: {
         clienteId: f.clienteId, enderecoId: f.enderecoId, tipoServicoId: f.tipoServicoId, tecnicoId: f.tecnicoId,
         dataAgendada: new Date(`${f.data}T${f.hora}:00`).toISOString(),
-        valorCentavos: f.valorReais ? Math.round(Number(f.valorReais.replace(',', '.')) * 100) : undefined,
-        formaPagamento: f.formaPagamento, parcelas: Number(f.parcelas), confirmacao: f.confirmacao,
+        confirmacao: f.confirmacao,
         observacoes: f.observacoes || undefined, ignorarConflito,
       },
     }),
@@ -87,9 +86,7 @@ export default function AgendarModal({ aberto, aoFechar, inicial }: {
     && (salvar.error.detalhes as { conflitos?: unknown[] } | undefined)?.conflitos;
 
   const tecnicos = equipe.data?.filter((p) => p.papel === 'TECNICO') ?? [];
-  // O catálogo não tem mais preço de tabela: sem valor digitado a API recusa.
-  const pronto = f.clienteId && f.enderecoId && f.tipoServicoId && f.tecnicoId && f.data && f.hora
-    && f.valorReais.trim() !== '' && Number.isFinite(Number(f.valorReais.replace(',', '.')));
+  const pronto = f.clienteId && f.enderecoId && f.tipoServicoId && f.tecnicoId && f.data && f.hora;
 
   return (
     <Modal aberto={aberto} aoFechar={aoFechar} grupo="Agenda" titulo="Novo agendamento" largura="max-w-3xl"
@@ -197,25 +194,8 @@ export default function AgendarModal({ aberto, aoFechar, inicial }: {
         </fieldset>
 
         <fieldset>
-          <legend className="mb-3 text-sm font-bold uppercase tracking-wide text-ink-900">3 · Cobrança</legend>
-          <div className="grid gap-4 sm:grid-cols-4">
-            <div>
-              <label className="lbl">Valor (R$) *</label>
-              <input className="fld num" inputMode="decimal" placeholder="0,00" value={f.valorReais} onChange={(e) => mudar('valorReais', e.target.value)} />
-              <div className="hint">Combinado com este cliente. Zero = sem cobrança.</div>
-            </div>
-            <div>
-              <label className="lbl">Pagamento</label>
-              <select className="fld" value={f.formaPagamento} onChange={(e) => mudar('formaPagamento', e.target.value)}>
-                <option value="PIX">PIX</option><option value="BOLETO">Boleto</option>
-              </select>
-            </div>
-            <div>
-              <label className="lbl">Parcelas</label>
-              <select className="fld" value={f.parcelas} onChange={(e) => mudar('parcelas', Number(e.target.value))}>
-                {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}x</option>)}
-              </select>
-            </div>
+          <legend className="mb-3 text-sm font-bold uppercase tracking-wide text-ink-900">3 · Confirmação com o cliente</legend>
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="lbl">Confirmação</label>
               <select className="fld" value={f.confirmacao} onChange={(e) => mudar('confirmacao', e.target.value)}>

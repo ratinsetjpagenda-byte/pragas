@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
-import { brl, data, isoLocal } from '../lib/formato';
+import { data, isoLocal } from '../lib/formato';
 import { Cabecalho, CaixaErro, Carregando, Chip, Kpi, Modal, useToast, Vazio } from '../components/ui';
 
 interface Contrato {
-  id: string; numero: string; situacao: string; faturamento: 'POR_CONTRATO' | 'POR_SERVICO'; valorMensal: number;
+  id: string; numero: string; situacao: string;
   inicio: string; fim: string; renovacao?: string | null; assinado: boolean; docPendente: boolean;
   cliente: { id: string; nome: string }; gestor?: { nome: string } | null;
   plano: { id: string; frequencia: string; diaDoMes: number; previstas: number; executadas: number; tipoServico: { nome: string } }[];
@@ -18,14 +18,13 @@ export default function Contratos() {
   const [gerar, setGerar] = useState<Contrato | null>(null);
 
   const ativos = lista.data?.filter((c) => c.situacao === 'Ativo') ?? [];
-  const recorrente = ativos.reduce((s, c) => s + c.valorMensal, 0);
 
   return (
     <>
       <Cabecalho grupo="COMERCIAL" titulo="Contratos" sub="O Plano de Ação de cada contrato gera os agendamentos do período." />
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-3">
         <Kpi titulo="Contratos ativos" valor={ativos.length} />
-        <Kpi titulo="Receita recorrente" valor={brl(recorrente)} rodape="por mês" destaque />
+        <Kpi titulo="Visitas previstas" valor={lista.data?.reduce((s, c) => s + c.plano.reduce((n, i) => n + i.previstas, 0), 0) ?? 0} rodape="no período dos contratos" destaque />
         <Kpi titulo="Assinatura pendente" valor={lista.data?.filter((c) => c.docPendente).length ?? 0} />
       </div>
 
@@ -46,11 +45,11 @@ export default function Contratos() {
                       {c.docPendente && <Chip>assinatura pendente</Chip>}
                     </div>
                     <Link to={`/clientes/${c.cliente.id}`} className="text-lg font-extrabold tracking-tight text-ink-900 hover:underline">{c.cliente.nome}</Link>
-                    <div className="text-sm text-ink-500">{c.faturamento === 'POR_CONTRATO' ? 'Faturado pelo contrato' : 'Faturado por serviço'} · {data(c.inicio)} a {data(c.fim)}</div>
+                    <div className="text-sm text-ink-500">{data(c.inicio)} a {data(c.fim)}{c.renovacao ? ` · ${c.renovacao}` : ''}</div>
                   </div>
                   <div className="text-right">
-                    <div className="num text-2xl font-extrabold text-ink-900">{brl(c.valorMensal)}</div>
-                    <div className="text-[11px] text-ink-400">por mês</div>
+                    <div className="num text-2xl font-extrabold text-ink-900">{c.plano.reduce((n, i) => n + i.executadas, 0)}/{c.plano.reduce((n, i) => n + i.previstas, 0)}</div>
+                    <div className="text-[11px] text-ink-400">visitas executadas</div>
                     {c.situacao === 'Ativo' && <button onClick={() => setGerar(c)} className="btn btn-pri btn-sm mt-2">⚙ Gerar agenda</button>}
                   </div>
                 </div>

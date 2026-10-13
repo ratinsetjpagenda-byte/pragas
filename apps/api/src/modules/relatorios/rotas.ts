@@ -7,27 +7,43 @@ export default async function rotasRelatorios(app: FastifyInstance) {
   app.addHook('preHandler', app.autenticar);
   app.addHook('preHandler', app.exigirPapel('ADMIN', 'OPERADOR', 'RT'));
 
-  /** Indicadores do painel do dia. */
+  /**
+   * Indicadores do painel do dia.
+   *
+   * Num CRM o painel responde "como está o relacionamento", não "quanto entrou":
+   * a operação do dia, quem ainda não confirmou a visita, o funil de prospectos
+   * e os contratos que precisam de renovação.
+   */
   app.get('/painel', async (req) => {
     const u = contexto(req);
     const ini = new Date(); ini.setHours(0, 0, 0, 0);
     const fim = new Date(); fim.setHours(23, 59, 59, 999);
+    const em60Dias = new Date(Date.now() + 60 * 86_400_000);
 
-    const [doDia, aReceber, emAtraso, naoConfirmadas, porTecnico] = await Promise.all([
-      prisma.ordemServico.groupBy({
-        by: ['status'], where: { tenantId: u.tenantId, dataAgendada: { gte: ini, lte: fim }, deletedAt: null },
-        _count: true, _sum: { valor: true },
-      }),
-      prisma.parcela.aggregate({ where: { tenantId: u.tenantId, estado: { in: ['A_VENCER', 'EM_ATRASO'] } }, _sum: { valor: true } }),
-      prisma.parcela.aggregate({ where: { tenantId: u.tenantId, estado: 'EM_ATRASO' }, _sum: { valor: true }, _count: true }),
-      prisma.ordemServico.count({
-        where: { tenantId: u.tenantId, dataAgendada: { gte: ini, lte: fim }, status: 'AGENDADO', confirmacao: 'NAO_CONFIRMADO', deletedAt: null },
-      }),
-      prisma.ordemServico.groupBy({
-        by: ['tecnicoId', 'status'], where: { tenantId: u.tenantId, dataAgendada: { gte: ini, lte: fim }, deletedAt: null },
-        _count: true,
-      }),
-    ]);
+    const [doDia, naoConfirmadas, porTecnico, prospectos, clientesAtivos, contratosVencendo] =
+      await Promise.all([
+        prisma.ordemServico.groupBy({
+          by: ['status'],
+          where: { tenantId: u.tenantId, dataAgendada: { gte: ini, lte: fim }, deletedAt: null },
+          _count: true,
+        }),
+        prisma.ordemServico.count({
+          where: {
+            tenantId: u.tenantId, dataAgendada: { gte: ini, lte: fim },
+            status: 'AGENDADO', confirmacao: 'NAO_CONFIRMADO', deletedAt: null,
+          },
+        }),
+        prisma.ordemServico.groupBy({
+          by: ['tecnicoId', 'status'],
+          where: { tenantId: u.tenantId, dataAgendada: { gte: ini, lte: fim }, deletedAt: null },
+          _count: true,
+        }),
+        prisma.cliente.count({ where: { tenantId: u.tenantId, prospecto: true, deletedAt: null } }),
+        prisma.cliente.count({ where: { tenantId: u.tenantId, prospecto: false, ativo: true, deletedAt: null } }),
+        prisma.contrato.count({
+          where: { tenantId: u.tenantId, situacao: 'Ativo', deletedAt: null, fim: { lte: em60Dias } },
+        }),
+      ]);
 
     const total = doDia.reduce((s, g) => s + g._count, 0);
     const concluidas = doDia.find((g) => g.status === 'CONCLUIDO');
@@ -35,10 +51,10 @@ export default async function rotasRelatorios(app: FastifyInstance) {
     return {
       atendimentosHoje: total,
       concluidosHoje: concluidas?._count ?? 0,
-      faturadoHoje: concluidas?._sum.valor ?? 0,
-      aReceber: aReceber._sum.valor ?? 0,
-      emAtraso: { valor: emAtraso._sum.valor ?? 0, parcelas: emAtraso._count },
       naoConfirmadasHoje: naoConfirmadas,
+      prospectos,
+      clientesAtivos,
+      contratosVencendo,
       porTecnico,
     };
   });
@@ -65,25 +81,6 @@ export default async function rotasRelatorios(app: FastifyInstance) {
       .sort((a, b) => a.venceEm.getTime() - b.venceEm.getTime());
   });
 
-  /** Rastreabilidade: qual lote, em qual cliente, por quem, quando — e se foi validado por QR. */
-  app.get('/uso-lotes', async (req) => {
-    const u = contexto(req);
-    const f = z.object({ loteId: z.string().optional(), de: z.coerce.date().optional(), ate: z.coerce.date().optional() }).parse(req.query);
-    return prisma.oSProduto.findMany({
-      where: {
-        ordem: { tenantId: u.tenantId, ...(f.de || f.ate ? { checkoutEm: { gte: f.de, lte: f.ate } } : {}) },
-        ...(f.loteId ? { loteId: f.loteId } : {}),
-      },
-      include: {
-        produto: { select: { nome: true, unidade: true, exigeQR: true } },
-        lote: { select: { codigo: true, validade: true } },
-        ordem: { select: { numero: true, checkoutEm: true, cliente: { select: { nome: true } }, tecnico: { select: { nome: true } } } },
-      },
-      orderBy: { criadoEm: 'desc' },
-      take: 500,
-    });
-  });
-
   /**
    * Horário agendado × check-in real, e quão perto do endereço o técnico estava.
    * É o relatório que mostra se a ida aconteceu de fato.
@@ -101,21 +98,19 @@ export default async function rotasRelatorios(app: FastifyInstance) {
         numero: true, dataAgendada: true, checkinEm: true, checkoutEm: true,
         cliente: { select: { nome: true } }, tecnico: { select: { nome: true } },
         leituras: { select: { distanciaM: true, lidoEm: true, manual: true } },
-        produtos: { where: { qrLidoEm: { not: null } }, select: { qrDistanciaM: true, qrManual: true } },
         endereco: { select: { lat: true } },
       },
       orderBy: { dataAgendada: 'desc' },
     });
     return os.map((o) => {
-      const distancias = [...o.leituras.map((l) => l.distanciaM), ...o.produtos.map((p) => p.qrDistanciaM)]
-        .filter((x): x is number => x != null);
+      const distancias = o.leituras.map((l) => l.distanciaM).filter((x): x is number => x != null);
       return {
         ...o,
         atrasoMin: Math.round(((o.checkinEm?.getTime() ?? 0) - o.dataAgendada.getTime()) / 60000),
         emCampoMin: o.checkoutEm && o.checkinEm ? Math.round((o.checkoutEm.getTime() - o.checkinEm.getTime()) / 60000) : null,
-        leiturasQR: o.leituras.length + o.produtos.length,
+        leiturasQR: o.leituras.length,
         // Digitadas = etiqueta danificada. Muitas num mesmo técnico merece olhar de perto.
-        leiturasDigitadas: o.leituras.filter((l) => l.manual).length + o.produtos.filter((x) => x.qrManual).length,
+        leiturasDigitadas: o.leituras.filter((l) => l.manual).length,
         maiorDistanciaM: distancias.length ? Math.max(...distancias) : null,
         semCoordenadas: o.endereco.lat == null,
       };

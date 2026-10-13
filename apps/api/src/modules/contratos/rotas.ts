@@ -40,7 +40,6 @@ export default async function rotasContratos(app: FastifyInstance) {
           where: { deletedAt: null }, orderBy: { dataAgendada: 'desc' },
           select: { id: true, numero: true, dataAgendada: true, status: true, tipoServico: { select: { nome: true } } },
         },
-        parcelas: { orderBy: { vencimento: 'desc' } },
       },
     });
     if (!c) throw ErroNaoEncontrado('Contrato');
@@ -64,8 +63,6 @@ export default async function rotasContratos(app: FastifyInstance) {
         inicio: z.coerce.date(),
         fim: z.coerce.date(),
         renovacao: z.string().max(40).optional(),
-        faturamento: z.enum(['POR_CONTRATO', 'POR_SERVICO']),
-        valorMensal: z.number().int().min(0),
         plano: z.array(planoSchema).min(1, 'O contrato precisa de ao menos um serviço no Plano de Ação.'),
       })
       .refine((x) => x.fim > x.inicio, { message: 'O fim da vigência precisa ser depois do início.', path: ['fim'] })
@@ -90,7 +87,7 @@ export default async function rotasContratos(app: FastifyInstance) {
           numero: `CT-${d.inicio.getFullYear()}-${String(qtd + 1).padStart(3, '0')}`,
           clienteId: d.clienteId, gestorId: d.gestorId ?? u.id,
           dataVenda: d.dataVenda, inicio: d.inicio, fim: d.fim, renovacao: d.renovacao,
-          faturamento: d.faturamento, valorMensal: d.valorMensal, docPendente: true,
+          docPendente: true,
           plano: {
             create: d.plano.map((p) => ({
               ...p, previstas: Math.max(1, Math.floor(meses / (MESES_POR_FREQ[p.frequencia] ?? 1))),
@@ -174,9 +171,6 @@ export default async function rotasContratos(app: FastifyInstance) {
             contratoId: c.id, tipoServicoId: item.tipoServicoId, rotaId: endereco.rotaId,
             tecnicoId: tecnico.id, dataAgendada: data, duracaoMin: item.tipoServico.duracaoMin,
             garantiaMeses: item.tipoServico.garantiaMes, confirmacao: 'CONFIRMADO_EMAIL',
-            // Faturado pelo contrato: a OS não gera cobrança própria, a mensalidade cobre.
-            valor: c.faturamento === 'POR_SERVICO' ? item.valor : 0,
-            formaPagamento: c.faturamento === 'POR_SERVICO' ? 'BOLETO' : 'SEM_FATURAMENTO',
           },
         });
         criadas.push({ numero, servico: item.tipoServico.nome, data });

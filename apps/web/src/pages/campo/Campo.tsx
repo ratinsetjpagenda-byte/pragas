@@ -4,19 +4,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import type { OSResumo, Paginado } from '../../lib/tipos';
-import { hora, isoLocal, nomeCurto, qtd, somarDias } from '../../lib/formato';
+import { hora, isoLocal, nomeCurto, somarDias } from '../../lib/formato';
 import { Carregando, CaixaErro, Marca, SeloStatus } from '../../components/ui';
 import TrocarSenha from '../../components/TrocarSenha';
-
-interface Veiculo {
-  centro: { nome: string } | null;
-  itens: { id: string; quantidade: number; produto: { nome: string; unidade: string; exigeQR: boolean }; lote: { codigo: string } }[];
-}
 
 export default function Campo() {
   const { usuario, sair } = useAuth();
   const navegar = useNavigate();
-  const [aba, setAba] = useState<'hoje' | 'semana' | 'estoque'>('hoje');
+  const [aba, setAba] = useState<'hoje' | 'semana'>('hoje');
   const [senha, setSenha] = useState(false);
 
   const inicio = new Date(); inicio.setHours(0, 0, 0, 0);
@@ -25,10 +20,6 @@ export default function Campo() {
     queryKey: ['campo', 'os', isoLocal(inicio)],
     queryFn: () => api<Paginado<OSResumo>>(`/os?de=${inicio.toISOString()}&ate=${fimSemana.toISOString()}&porPagina=200`),
     refetchInterval: 60_000, // OS nova agendada pelo escritório aparece sozinha
-  });
-  const veiculo = useQuery({
-    queryKey: ['campo', 'veiculo'], enabled: aba === 'estoque' && usuario?.papel === 'TECNICO',
-    queryFn: () => api<Veiculo>('/estoque/meu-veiculo'),
   });
 
   const hojeIso = isoLocal(new Date());
@@ -89,7 +80,7 @@ export default function Campo() {
               })}
             </div>
           </>
-        ) : aba === 'semana' ? (
+        ) : (
           <>
             <h2 className="mb-3 text-lg font-extrabold tracking-tight text-ink-900">Próximos dias</h2>
             {Array.from({ length: 7 }, (_, i) => somarDias(inicio, i)).map((d) => {
@@ -110,31 +101,12 @@ export default function Campo() {
               );
             })}
           </>
-        ) : (
-          <>
-            <h2 className="text-lg font-extrabold tracking-tight text-ink-900">Estoque do meu veículo</h2>
-            <p className="mb-3 text-sm text-ink-500">O saldo cai sozinho a cada produto lançado numa OS.</p>
-            {usuario?.papel !== 'TECNICO' ? <p className="text-sm text-ink-400">Disponível para técnicos.</p> : veiculo.isLoading ? <Carregando /> : (
-              <div className="space-y-2">
-                {!veiculo.data?.itens.length && <p className="py-8 text-center text-sm text-ink-400">Veículo sem produto. Peça abastecimento no depósito.</p>}
-                {veiculo.data?.itens.map((i) => (
-                  <div key={i.id} className="flex items-center gap-3 rounded-xl border border-ink-200 bg-white p-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-bold text-ink-900">{i.produto.nome}{i.produto.exigeQR && <span className="ml-1.5 rounded bg-ink-900 px-1 text-[9px] text-brand-500">QR</span>}</div>
-                      <div className="text-[11px] text-ink-400">Lote {i.lote.codigo}</div>
-                    </div>
-                    <div className="num text-right font-extrabold text-ink-900">{qtd(i.quantidade)} <span className="text-xs font-normal text-ink-400">{i.produto.unidade}</span></div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </>
         )}
       </main>
 
       {senha && <TrocarSenha aoFechar={() => setSenha(false)} />}
       <nav className="fixed bottom-0 left-1/2 grid w-full max-w-md -translate-x-1/2 grid-cols-3 border-t border-ink-200 bg-white" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        {([['hoje', '📋', 'Hoje'], ['semana', '📅', 'Semana'], ['estoque', '📦', 'Estoque']] as const).map(([k, ic, n]) => (
+        {([['hoje', '📋', 'Hoje'], ['semana', '📅', 'Semana']] as const).map(([k, ic, n]) => (
           <button key={k} onClick={() => setAba(k)} className={`py-2.5 text-center ${aba === k ? 'text-ink-900' : 'text-ink-400'}`}>
             <div className="text-lg leading-none">{ic}</div>
             <div className="mt-0.5 text-[10px] font-bold">{n}</div>

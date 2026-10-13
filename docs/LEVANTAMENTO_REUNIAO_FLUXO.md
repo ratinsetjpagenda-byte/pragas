@@ -1,3 +1,17 @@
+> ⚠️ **Documento histórico — não é lista de recursos.**
+>
+> Este é o roteiro de *perguntas* da reunião de validação de 22/09/2026. Ele descreve
+> telas e campos como existiam (ou como se esperava que existissem) naquela data, e
+> alguns nunca foram construídos — o laudo em PDF, por exemplo.
+>
+> Em **13/10/2026 o sistema virou um CRM**: os módulos de estoque, de produto aplicado
+> e o financeiro inteiro saíram. As seções 2.2 (item 3, aplicação de produtos), 3.6
+> (estoque e veículos) e 3.7 (financeiro) descrevem coisas que **não existem mais**.
+>
+> Para o estado atual, veja o [README](../README.md) e [PENDENCIAS.md](PENDENCIAS.md).
+
+---
+
 # Roteiro de Levantamento & Validação de Telas, Campos e Regras de Negócio
 **Projeto:** Ratinset (Sistema de Controle de Pragas & Gestão Operacional)  
 **Objetivo:** Guia prático para condução de reunião com o cliente via Google Meet, validação tela a tela, mapeamento de regras específicas e checklist de fluxos operacionais.

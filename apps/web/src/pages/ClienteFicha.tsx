@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
-import type { EstadoParcela, Endereco, PontoQR, StatusOS } from '../lib/tipos';
-import { brl, data, documento } from '../lib/formato';
-import { CaixaErro, Campo, Carregando, Chip, Kpi, Modal, Secao, SeloParcela, SeloStatus, useToast, Vazio } from '../components/ui';
+import type { Endereco, PontoQR, StatusOS } from '../lib/tipos';
+import { data, documento } from '../lib/formato';
+import { CaixaErro, Campo, Carregando, Chip, Kpi, Modal, Secao, SeloStatus, useToast, Vazio } from '../components/ui';
 import AgendarModal from '../components/AgendarModal';
 
 interface Ficha {
@@ -15,12 +15,11 @@ interface Ficha {
   telefones: { id: string; numero: string; tipo: string; funcao?: string | null }[];
   contatos: { id: string; nome: string; cargo?: string | null; telefone?: string | null; email?: string | null; paraOS: boolean }[];
   pontos: (PontoQR & { enderecoId: string; instaladoEm: string })[];
-  contratos: { id: string; numero: string; situacao: string; valorMensal: number; inicio: string; fim: string }[];
-  ordens: { id: string; numero: number; dataAgendada: string; status: StatusOS; valor: number; tipoServico: { nome: string }; tecnico: { nome: string } }[];
-  parcelas: { id: string; vencimento: string; valor: number; estado: EstadoParcela; forma: string }[];
+  contratos: { id: string; numero: string; situacao: string; inicio: string; fim: string }[];
+  ordens: { id: string; numero: number; dataAgendada: string; status: StatusOS; execucao: string; tipoServico: { nome: string }; tecnico: { nome: string } }[];
 }
 
-type Aba = 'cadastro' | 'enderecos' | 'pontos' | 'historico' | 'financeiro';
+type Aba = 'cadastro' | 'enderecos' | 'pontos' | 'historico';
 
 export default function ClienteFicha() {
   const { id } = useParams();
@@ -33,10 +32,9 @@ export default function ClienteFicha() {
   if (q.isLoading) return <Carregando />;
   if (q.error || !q.data) return <CaixaErro erro={q.error} />;
   const c = q.data;
-  const faturado = c.ordens.filter((o) => o.status === 'CONCLUIDO').reduce((s, o) => s + o.valor, 0);
-  const atraso = c.parcelas.filter((p) => p.estado === 'EM_ATRASO');
+  const executados = c.ordens.filter((o) => o.status === 'CONCLUIDO').length;
 
-  const abas: [Aba, string][] = [['cadastro', 'Cadastro'], ['enderecos', 'Endereços e contatos'], ['pontos', `Pontos QR (${c.pontos.length})`], ['historico', `Histórico (${c.ordens.length})`], ['financeiro', 'Financeiro']];
+  const abas: [Aba, string][] = [['cadastro', 'Cadastro'], ['enderecos', 'Endereços e contatos'], ['pontos', `Pontos QR (${c.pontos.length})`], ['historico', `Histórico (${c.ordens.length})`]];
 
   return (
     <>
@@ -119,7 +117,7 @@ export default function ClienteFicha() {
             <>
               <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-3">
                 <Kpi titulo="Atendimentos" valor={c.ordens.length} />
-                <Kpi titulo="Faturado" valor={brl(faturado)} />
+                <Kpi titulo="Executados" valor={executados} />
                 <Kpi titulo="Contratos" valor={c.contratos.length} />
               </div>
               {c.ordens.length === 0 ? <Vazio icone="📄" texto="Sem atendimentos." /> : (
@@ -130,20 +128,6 @@ export default function ClienteFicha() {
                     <SeloStatus s={o.status} />
                   </Link>
                 ))}</div>
-              )}
-            </>
-          )}
-
-          {aba === 'financeiro' && (
-            <>
-              {atraso.length > 0 && <div className="mb-4 rounded-xl bg-brand-500 p-4 text-sm font-semibold text-ink-900">{atraso.length} parcela(s) em atraso — {brl(atraso.reduce((s, p) => s + p.valor, 0))}</div>}
-              {c.parcelas.length === 0 ? <Vazio icone="💰" texto="Sem lançamentos." /> : (
-                <div className="overflow-x-auto rounded-xl border border-ink-200">
-                  <table className="tb">
-                    <thead><tr><th>Vencimento</th><th>Valor</th><th>Forma</th><th>Situação</th></tr></thead>
-                    <tbody>{c.parcelas.map((p) => <tr key={p.id}><td className="num">{data(p.vencimento)}</td><td className="num font-bold">{brl(p.valor)}</td><td>{p.forma}</td><td><SeloParcela s={p.estado} /></td></tr>)}</tbody>
-                  </table>
-                </div>
               )}
             </>
           )}

@@ -39,9 +39,6 @@ const schema = z.object({
   GEOFENCE_SEM_GPS: z.enum(['bloquear', 'registrar']).default('registrar'),
   SEED_SENHA_PADRAO: z.string().min(8).default('Ratinset@2026'),
 
-  // Token que o Asaas envia no header "asaas-access-token" de cada webhook.
-  // Sem ele configurado, o endpoint de webhook recusa tudo.
-  ASAAS_WEBHOOK_TOKEN: z.string().min(16).optional(),
   EXPOR_DOCS: z.coerce.boolean().default(true),
 });
 

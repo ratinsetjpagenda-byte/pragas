@@ -55,7 +55,6 @@ async function main() {
       await tx.usuario.create({
         data: { tenantId: t.id, nome, email, senhaHash, papel: 'ADMIN', cargo: 'Administrador' },
       });
-      await tx.centroEstoque.create({ data: { tenantId: t.id, nome: 'Depósito central', tipo: 'DEPOSITO' } });
     });
 
     console.log(`

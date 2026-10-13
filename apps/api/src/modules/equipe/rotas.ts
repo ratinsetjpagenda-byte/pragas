@@ -9,7 +9,6 @@ import { ErroNaoEncontrado, ErroRegra } from '../../lib/erros.js';
 const semSegredos = {
   id: true, nome: true, email: true, papel: true, cargo: true, cpf: true, telefone: true,
   registroCRQ: true, comissaoPct: true, ativo: true, admissao: true, ultimoLogin: true,
-  centroVeiculo: { select: { id: true, nome: true } },
 } as const;
 
 export default async function rotasEquipe(app: FastifyInstance) {
@@ -86,21 +85,9 @@ export default async function rotasEquipe(app: FastifyInstance) {
     const u = contexto(req);
     const { senhaInicial, ...d } = usuarioSchema.parse(req.body);
 
-    const novo = await prisma.$transaction(async (tx) => {
-      const criado = await tx.usuario.create({
-        data: { ...d, tenantId: u.tenantId, senhaHash: await hashSenha(senhaInicial) },
-        select: semSegredos,
-      });
-      // Todo técnico ganha o centro de estoque do veículo dele.
-      if (d.papel === 'TECNICO') {
-        await tx.centroEstoque.create({
-          data: {
-            tenantId: u.tenantId, tipo: 'VEICULO', responsavelId: criado.id,
-            nome: `Veículo — ${d.nome.split(' ')[0]} ${d.nome.split(' ').at(-1)}`,
-          },
-        });
-      }
-      return criado;
+    const novo = await prisma.usuario.create({
+      data: { ...d, tenantId: u.tenantId, senhaHash: await hashSenha(senhaInicial) },
+      select: semSegredos,
     });
 
     await auditar(req, { acao: 'equipe.criar', entidade: 'Usuario', entidadeId: novo.id, depois: novo });

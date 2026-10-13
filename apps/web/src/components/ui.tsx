@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import type { Confirmacao, EstadoParcela, StatusOS } from '../lib/tipos';
+import type { Confirmacao, StatusOS } from '../lib/tipos';
 import { ErroApi } from '../lib/api';
 
 // ─── Selos de estado ─────────────────────────────────────────
@@ -14,19 +14,6 @@ const STATUS: Record<StatusOS, [string, string, string]> = {
 export function SeloStatus({ s }: { s: StatusOS }) {
   const [txt, ic, cls] = STATUS[s];
   return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ${cls}`}>{ic} {txt}</span>;
-}
-
-const PARCELA: Record<EstadoParcela, [string, string]> = {
-  A_VENCER: ['A vencer', 'bg-ink-100 text-ink-600 ring-1 ring-inset ring-ink-200'],
-  PAGO: ['Pago', 'bg-ink-900 text-white'],
-  EM_ATRASO: ['Em atraso', 'bg-brand-500 text-ink-900'],
-  CANCELADO: ['Cancelado', 'bg-white text-ink-400 ring-1 ring-inset ring-ink-300'],
-  PREJUIZO: ['Prejuízo', 'bg-ink-700 text-white'],
-  SEM_FATURAMENTO: ['Sem faturamento', 'bg-white text-ink-400 ring-1 ring-inset ring-ink-300'],
-};
-export function SeloParcela({ s }: { s: EstadoParcela }) {
-  const [txt, cls] = PARCELA[s];
-  return <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ${cls}`}>{txt}</span>;
 }
 
 const CONF: Record<Confirmacao, [string, string]> = {

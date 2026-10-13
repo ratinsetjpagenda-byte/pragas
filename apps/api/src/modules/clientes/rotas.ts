@@ -149,11 +149,10 @@ export default async function rotasClientes(app: FastifyInstance) {
           orderBy: { dataAgendada: 'desc' },
           take: 50,
           select: {
-            id: true, numero: true, dataAgendada: true, status: true, valor: true,
+            id: true, numero: true, dataAgendada: true, status: true, execucao: true,
             tipoServico: { select: { nome: true } }, tecnico: { select: { nome: true } },
           },
         },
-        parcelas: { orderBy: { vencimento: 'desc' }, take: 50 },
       },
     });
     if (!c) throw ErroNaoEncontrado('Cliente');

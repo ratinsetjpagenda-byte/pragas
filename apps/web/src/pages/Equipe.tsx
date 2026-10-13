@@ -12,9 +12,9 @@ interface Membro {
 }
 
 const PAPEIS: Record<Papel, { nome: string; desc: string }> = {
-  ADMIN: { nome: 'Administrador', desc: 'Tudo, inclusive equipe e baixa manual.' },
-  OPERADOR: { nome: 'Operador', desc: 'Comercial, agenda, contratos e cobrança.' },
-  RT: { nome: 'Resp. Técnico', desc: 'Agenda, OS, estoque e catálogos técnicos.' },
+  ADMIN: { nome: 'Administrador', desc: 'Tudo, inclusive equipe e acessos.' },
+  OPERADOR: { nome: 'Operador', desc: 'Comercial, agenda e contratos.' },
+  RT: { nome: 'Resp. Técnico', desc: 'Agenda, OS e catálogos técnicos.' },
   TECNICO: { nome: 'Técnico', desc: 'Só as próprias OS, pelo celular.' },
 };
 
@@ -112,7 +112,7 @@ function NovoMembro({ aoFechar }: { aoFechar: () => void }) {
   const [f, setF] = useState({ nome: '', email: '', papel: 'TECNICO' as Papel, cargo: '', telefone: '', registroCRQ: '', senhaInicial: '' });
   const salvar = useMutation({
     mutationFn: () => api('/equipe', { metodo: 'POST', corpo: { ...f, cargo: f.cargo || undefined, telefone: f.telefone || undefined, registroCRQ: f.registroCRQ || undefined } }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['equipe'] }); toast(f.papel === 'TECNICO' ? 'Técnico criado com veículo de estoque' : 'Funcionário criado'); aoFechar(); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['equipe'] }); toast('Funcionário criado'); aoFechar(); },
   });
   return (
     <Modal aberto aoFechar={aoFechar} grupo="Equipe" titulo="Novo funcionário" largura="max-w-lg"

@@ -30,30 +30,33 @@ function agendamento(extra: Record<string, unknown> = {}) {
   };
 }
 
-describe('catálogo sem preço de tabela', () => {
-  it('o tipo de serviço não devolve mais valor', async () => {
+describe('CRM: a OS não carrega dinheiro', () => {
+  it('o tipo de serviço não tem preço', async () => {
     const r = await chamar('GET', '/catalogo/tipos-servico', ADM);
     expect(r.status).toBe(200);
     expect(r.corpo[0]).not.toHaveProperty('valorBase');
   });
 
-  it('agendar serviço sem informar valor é recusado', async () => {
+  it('agendar não pede valor nenhum', async () => {
     const r = await chamar('POST', '/os', ADM, agendamento());
-    expect(r.status).toBe(422);
-    expect(r.corpo.erro.mensagem).toMatch(/valor/i);
-  });
-
-  it('valor zero continua valendo como "não cobrar"', async () => {
-    const r = await chamar('POST', '/os', ADM, agendamento({ valorCentavos: 0 }));
     expect(r.status).toBe(201);
-    expect(r.corpo.valor).toBe(0);
-    expect(r.corpo.formaPagamento).toBe('SEM_FATURAMENTO');
   });
 
-  it('visita não precisa de valor', async () => {
+  it('a OS devolvida não tem valor, forma de pagamento nem parcelas', async () => {
     const r = await chamar('POST', '/os', ADM, agendamento({ tipoAgenda: 'VISITA' }));
     expect(r.status).toBe(201);
-    expect(r.corpo.valor).toBe(0);
+    expect(r.corpo).not.toHaveProperty('valor');
+    expect(r.corpo).not.toHaveProperty('formaPagamento');
+    expect(r.corpo).not.toHaveProperty('parcelas');
+    expect(r.corpo).not.toHaveProperty('produtos');
+  });
+
+  // Campos de dinheiro enviados por um cliente antigo da API são ignorados,
+  // não aceitos silenciosamente num campo que não existe mais.
+  it('ignora campos de dinheiro enviados por engano', async () => {
+    const r = await chamar('POST', '/os', ADM, agendamento({ valorCentavos: 50_000, formaPagamento: 'BOLETO' }));
+    expect(r.status).toBe(201);
+    expect(r.corpo).not.toHaveProperty('valor');
   });
 });
 
@@ -62,7 +65,7 @@ describe('Responsável Técnico da empresa', () => {
     const empresa = await prisma.tenant.findFirstOrThrow({ select: { responsavelTecnicoId: true } });
     expect(empresa.responsavelTecnicoId).toBeTruthy();
 
-    const r = await chamar('POST', '/os', ADM, agendamento({ valorCentavos: 25_000 }));
+    const r = await chamar('POST', '/os', ADM, agendamento());
     expect(r.status).toBe(201);
     const os = await prisma.ordemServico.findUniqueOrThrow({ where: { id: r.corpo.id } });
     expect(os.responsavelTecnicoId).toBe(empresa.responsavelTecnicoId);

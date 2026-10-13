@@ -1,7 +1,7 @@
 export const brl = (centavos = 0) =>
   (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-/** Quantidade de estoque vem em centésimos (150 = 1,5). */
+/** Quantidade em centésimos (150 = 1,5). */
 export const qtd = (centesimos = 0) =>
   (centesimos / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 

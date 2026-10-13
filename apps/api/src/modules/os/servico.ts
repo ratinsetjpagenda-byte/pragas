@@ -13,10 +13,8 @@ export const includeDetalhe = {
   tecnico: { select: { id: true, nome: true } },
   responsavelTecnico: { select: { id: true, nome: true, registroCRQ: true } },
   pragas: { include: { praga: true } },
-  produtos: { include: { produto: true, lote: true, equipamento: true } },
   leituras: { include: { ponto: true } },
   fotos: true,
-  parcelas: true,
 } satisfies Prisma.OrdemServicoInclude;
 
 /**
@@ -82,22 +80,12 @@ export async function conflitosDoTecnico(
 export async function pendenciasParaConcluir(osId: string) {
   const os = await prisma.ordemServico.findUniqueOrThrow({
     where: { id: osId },
-    include: { tipoServico: true, produtos: { include: { produto: true } }, leituras: true },
+    include: { tipoServico: true, leituras: true },
   });
 
   const faltas: string[] = [];
 
   if (!os.checkinEm) faltas.push('Fazer o check-in no local.');
-
-  if (os.tipoAgenda === 'SERVICO' && os.produtos.length === 0) {
-    faltas.push('Lançar ao menos um produto aplicado, com lote.');
-  }
-
-  // Produto controlado precisa ter o QR do lote lido no local.
-  const semQR = os.produtos.filter((p) => p.produto.exigeQR && !p.qrLidoEm);
-  if (semQR.length) {
-    faltas.push(`Escanear o QR de: ${semQR.map((p) => p.produto.nome).join(', ')}.`);
-  }
 
   // Serviço com pontos fixos: todos os pontos ativos do endereço precisam ser lidos.
   if (os.tipoServico.exigeQR) {
