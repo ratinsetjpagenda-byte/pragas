@@ -4,6 +4,9 @@
  *
  * Particularidades do Benu que pesam aqui:
  *  - hora vem em 12h ("01:30:00 PM") e a data separada ("2026-12-22");
+ *  - TODA hora gravada vem 3 horas ATRASADA: a OS que a tela do Benu mostra às
+ *    14:00 chega como "11:00:00 AM" (conferido em 22/12/2026 na OS 13414, e o
+ *    check-in segue a mesma regra). Ver BENU_HORAS_ATRASADAS;
  *  - nrCpf é NÚMERO (perde zero à esquerda, 0 quando não tem); nrCnpj é texto;
  *  - não existe código de endereço na resposta: montamos uma chave com CEP+número+rua;
  *  - OS cancelada não vem na lista normal, só pedindo inCancelamento: true.
@@ -49,6 +52,14 @@ export interface BenuOS {
 // João Pessoa não tem horário de verão: o fuso é fixo em -03:00.
 const FUSO = '-03:00';
 
+/**
+ * Quantas horas a API do Benu desconta das horas gravadas. A hora "agora" que
+ * ela põe nos campos de check-in vazios vem certa; só o que está gravado lá
+ * (agendamento e check-in) sai com 3 horas a menos — cara de fuso aplicado
+ * duas vezes do lado deles. Se um dia corrigirem, este número vira 0.
+ */
+export const BENU_HORAS_ATRASADAS = 3;
+
 const soDigitos = (s: unknown) => String(s ?? '').replace(/\D/g, '');
 const limpo = (s: unknown) => String(s ?? '').replace(/\s+/g, ' ').trim();
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -68,12 +79,18 @@ export function hora24(h: string | null | undefined): string | null {
   return `${String(hh).padStart(2, '0')}:${m[2]}:${m[3] ?? '00'}`;
 }
 
-/** Data "2026-12-22" + hora do Benu → instante, no fuso de João Pessoa. */
+/**
+ * Data "2026-12-22" + hora do Benu → instante, no fuso de João Pessoa, já com
+ * as horas que a API desconta devolvidas. A data e a hora são campos
+ * separados lá, então a hora dá a volta no relógio sem mudar o dia.
+ */
 export function instante(data: string | null | undefined, h: string | null | undefined): Date | null {
   if (!data || !/^\d{4}-\d{2}-\d{2}$/.test(data) || data.startsWith('1900')) return null;
   const h24 = hora24(h);
   if (!h24) return null;
-  const d = new Date(`${data}T${h24}${FUSO}`);
+  const [hh, mm, ss] = h24.split(':');
+  const certa = `${String((Number(hh) + BENU_HORAS_ATRASADAS) % 24).padStart(2, '0')}:${mm}:${ss}`;
+  const d = new Date(`${data}T${certa}${FUSO}`);
   return Number.isNaN(d.getTime()) ? null : d;
 }
 

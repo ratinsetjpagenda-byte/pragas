@@ -26,7 +26,7 @@ import { copia, normalizarNome, traduzirOS, type BenuOS, type BenuTecnico, type 
 // para frente, a agenda (o Benu raramente tem OS a mais de algumas semanas).
 export const DIAS_ANTES = 7;
 export const DIAS_DEPOIS = 60;
-const VERSAO = 1;
+const VERSAO = 2; // 2: horas do Benu corrigidas em +3h (BENU_HORAS_ATRASADAS)
 
 export interface Resultado {
   inicio: string;

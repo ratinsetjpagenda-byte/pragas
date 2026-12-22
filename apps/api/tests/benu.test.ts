@@ -67,12 +67,22 @@ afterEach(() => { vi.unstubAllGlobals(); });
 afterAll(fechar);
 
 describe('tradução', () => {
-  it('hora do Benu em 12h vira 24h, no fuso de João Pessoa', () => {
+  it('hora do Benu em 12h vira 24h', () => {
     expect(hora24('12:15:00 AM')).toBe('00:15:00');
     expect(hora24('12:15:00 PM')).toBe('12:15:00');
     expect(hora24('05:50:00 PM')).toBe('17:50:00');
-    expect(instante('2031-03-11', '01:30:00 PM')!.toISOString()).toBe('2031-03-11T16:30:00.000Z');
     expect(instante('1900-01-01', '01:30:00 PM')).toBeNull();
+  });
+
+  it('a API do Benu manda a hora 3 horas atrasada: devolvemos as 3 horas', () => {
+    // Caso real (22/12/2026): OS 13414, 14:00 às 15:30 na tela do Benu, "11:00:00 AM" a "12:30:00 PM" na API.
+    const hora = (d: Date | null) => d!.toLocaleTimeString('pt-BR', { timeZone: 'America/Fortaleza' });
+    expect(hora(instante('2026-12-22', '11:00:00 AM'))).toBe('14:00:00');
+    expect(hora(instante('2026-12-22', '12:30:00 PM'))).toBe('15:30:00');
+    expect(instante('2031-03-11', '01:30:00 PM')!.toISOString()).toBe('2031-03-11T19:30:00.000Z'); // 16:30 em JP
+    // Perto da meia-noite a hora dá a volta sem trocar o dia (data e hora são campos separados no Benu).
+    expect(hora(instante('2026-12-22', '10:30:00 PM'))).toBe('01:30:00');
+    expect(instante('2026-12-22', '10:30:00 PM')!.toISOString()).toBe('2026-12-22T04:30:00.000Z');
   });
 
   it('CPF que chega como número recupera o zero à esquerda; sem documento, usa provisório', () => {
@@ -95,7 +105,7 @@ describe('leitura', () => {
 
     const os = await doBenu(5001);
     expect(os.origem).toBe('BENU');
-    expect(os.dataAgendada.toISOString()).toBe('2031-03-11T16:30:00.000Z');
+    expect(os.dataAgendada.toISOString()).toBe('2031-03-11T19:30:00.000Z'); // 13:30 na API = 16:30 de verdade
     expect(os.duracaoMin).toBe(75);
     expect(os.status).toBe('AGENDADO');
     expect(os.tecnico.email).toBe('damiao@ratinset.com.br'); // ligado ao técnico que já existia
@@ -126,9 +136,12 @@ describe('leitura', () => {
     expect(r).toMatchObject({ criadas: 1, atualizadas: 1 });
     expect(r.cadastros).toMatchObject({ clientes: 1, tecnicos: 1 });
 
-    expect((await doBenu(5001)).dataAgendada.toISOString()).toBe('2031-03-12T11:00:00.000Z');
+    expect((await doBenu(5001)).dataAgendada.toISOString()).toBe('2031-03-12T14:00:00.000Z'); // 08:00 na API = 11:00
     const feita = await doBenu(5002);
     expect(feita).toMatchObject({ status: 'CONCLUIDO', execucao: 'EXECUTADO', checkinLat: -7.11, checkinLng: -34.82 });
+    // O check-in também vem 3 horas atrasado: 09:05 na API = 12:05 em João Pessoa.
+    expect(feita.checkinEm!.toISOString()).toBe('2031-03-09T15:05:00.000Z');
+    expect(feita.checkoutEm!.toISOString()).toBe('2031-03-09T16:00:00.000Z');
     expect(feita.cliente.documento).toBe('09876543210');
     // Técnico que não existia: criado, mas sem como entrar no sistema.
     expect(feita.tecnico).toMatchObject({ papel: 'TECNICO', benuId: 77, email: 'benu-77@benu.invalid' });
