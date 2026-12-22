@@ -112,3 +112,14 @@ export function exigirStatus(atual: string, permitidos: string[], acao: string) 
     throw ErroRegra(`Não é possível ${acao} uma OS com status ${atual.toLowerCase().replace('_', ' ')}.`);
   }
 }
+
+/**
+ * OS que veio do Benu é mudada lá: a leitura seguinte desfaria qualquer
+ * mudança feita aqui (ver modules/benu/sincronizar.ts). Confirmação do
+ * cliente é a exceção e não passa por esta trava.
+ */
+export function exigirOrigemRatinset(origem: string, acao: string) {
+  if (origem === 'BENU') {
+    throw ErroRegra(`Esta OS vem do Benu. Para ${acao}, faça no Benu: a agenda daqui atualiza sozinha em alguns minutos.`);
+  }
+}

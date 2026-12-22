@@ -49,6 +49,13 @@ const schema = z.object({
   SEED_SENHA_PADRAO: z.string().min(8).default('Ratinset@2026'),
 
   EXPOR_DOCS: z.coerce.boolean().default(true),
+
+  // Leitura das OS do Benu ERP. Sem token, a integração fica desligada.
+  // O token é a "Chave Integração de API" de um funcionário (vale até trocar a senha dele).
+  BENU_TOKEN: z.string().min(20).optional(),
+  BENU_EMPRESA: z.string().default('ratinset'), // slug da empresa que recebe as OS
+  BENU_URL: z.string().url().default('https://www.benuerp.com.br/new/servicos'),
+  BENU_INTERVALO_MIN: z.coerce.number().int().min(5).default(15),
 });
 
 const parsed = schema.safeParse(process.env);

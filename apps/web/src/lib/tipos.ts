@@ -23,6 +23,8 @@ export interface Endereco {
 export interface OSResumo {
   id: string; numero: number; tipoAgenda: string; dataAgendada: string; duracaoMin: number;
   status: StatusOS; confirmacao: Confirmacao; execucao?: string;
+  /** BENU = lida do Benu ERP: só muda lá (a agenda daqui acompanha). */
+  origem?: 'RATINSET' | 'BENU';
   cliente: { id: string; nome: string };
   endereco: { logradouro: string; numero: string; bairro: string; lat?: number | null; lng?: number | null };
   tipoServico: { id: string; nome: string; exigeQR: boolean };
@@ -47,4 +49,11 @@ export interface OSDetalhe extends Omit<OSResumo, 'cliente' | 'endereco' | 'tipo
   leituras: { id: string; lidoEm: string; condicao: string; acao: string; distanciaM?: number | null; manual?: boolean; ponto: PontoQR }[];
   pontosDoLocal: PontoQR[];
   pendencias: string[];
+  benu?: { numero: number; reagendamentos: number | null; tecnicos: string[]; servicos: string[]; vendedor: string | null } | null;
+}
+
+export interface StatusBenu {
+  ligada: boolean; motivo: string | null; intervaloMin: number; lendoAgora: boolean;
+  ultimaLeitura: string | null; osDoBenu: number;
+  resultado: { recebidas: number; criadas: number; atualizadas: number; sumiram: number; falhas: { benuId: number; erro: string }[]; erro?: string } | null;
 }

@@ -7,6 +7,7 @@ import type { OSResumo, Paginado } from '../lib/tipos';
 import { cap1, hora, isoLocal, nomeCurto, segundaDaSemana, somarDias } from '../lib/formato';
 import { Avatar, Cabecalho, CaixaErro, Carregando, useToast } from '../components/ui';
 import AgendarModal from '../components/AgendarModal';
+import StatusBenu from '../components/StatusBenu';
 
 type Modo = 'dia' | 'semana' | 'mes';
 interface Pessoa { id: string; nome: string; papel: string }
@@ -20,7 +21,9 @@ function CardOS({ o, compacto, aoAbrir, arrastavel }: { o: OSResumo; compacto?: 
     : o.status === 'EM_ANDAMENTO' ? 'bg-brand-500 text-ink-900 border-brand-600'
     : o.status === 'CANCELADO' || o.status === 'NAO_EXECUTADO' ? 'bg-white text-ink-400 border-ink-200 line-through'
     : 'bg-white text-ink-800 border-ink-200';
-  const podeArrastar = arrastavel && o.status === 'AGENDADO';
+  // OS do Benu só muda no Benu: não dá para arrastar.
+  const doBenu = o.origem === 'BENU';
+  const podeArrastar = arrastavel && o.status === 'AGENDADO' && !doBenu;
   return (
     <div
       draggable={podeArrastar}
@@ -34,6 +37,7 @@ ${o.endereco.logradouro}, ${o.endereco.numero} — ${o.endereco.bairro}`}
         {o.confirmacao === 'NAO_CONFIRMADO' && o.status === 'AGENDADO' && <span className="text-[9px]" title="Não confirmado">⚠</span>}
         {o.contrato && <span className="text-[9px]" title={`Contrato ${o.contrato.numero}`}>📑</span>}
         {o.tipoServico.exigeQR && <span className="text-[9px] font-bold opacity-70" title="Pontos com QR">QR</span>}
+        {doBenu && <span className="ml-auto rounded bg-ink-100 px-1 text-[9px] font-bold text-ink-500" title="Vem do Benu: remarcar e cancelar é no Benu">Benu</span>}
       </div>
       <div className="truncate text-[11px] font-bold leading-tight">{o.cliente.nome}</div>
       <div className="truncate text-[10px] leading-tight opacity-70">{o.endereco.logradouro}, {o.endereco.numero} — {o.endereco.bairro}</div>
@@ -121,7 +125,7 @@ export default function Agenda() {
 
   return (
     <>
-      <Cabecalho grupo="OPERAÇÃO" titulo="Agenda" sub={podeEditar ? 'Arraste um atendimento para outro dia ou técnico para reagendar.' : undefined}
+      <Cabecalho grupo="OPERAÇÃO" titulo="Agenda" sub={podeEditar ? 'Arraste um atendimento para outro dia ou técnico para reagendar. As OS do Benu mudam no Benu.' : undefined}
         acoes={<>
           <div className="flex rounded-lg border border-ink-200 bg-white p-1">
             {(['dia', 'semana', 'mes'] as Modo[]).map((m) => (
@@ -134,6 +138,7 @@ export default function Agenda() {
           <button onClick={() => setRef(new Date())} className="btn btn-gh btn-sm">Hoje</button>
           <button onClick={() => mover(1)} className="btn btn-gh btn-sm" aria-label="Próximo">›</button>
           <span className="hidden items-center px-2 text-sm font-bold text-ink-900 sm:flex">{rotulo}</span>
+          {tem('ADMIN') && <StatusBenu />}
           {podeEditar && <button onClick={() => setNovo({})} className="btn btn-pri btn-md">+ Agendar</button>}
         </>} />
 

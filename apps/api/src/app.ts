@@ -19,6 +19,7 @@ import rotasContratos from './modules/contratos/rotas.js';
 import rotasCatalogo from './modules/catalogo/rotas.js';
 import rotasEquipe from './modules/equipe/rotas.js';
 import rotasRelatorios from './modules/relatorios/rotas.js';
+import rotasBenu from './modules/benu/rotas.js';
 
 // Salto 0 é quem abriu a conexão; confia nos `saltos` primeiros proxies da cadeia.
 function confiarNosProximos(saltos: number) {
@@ -79,6 +80,7 @@ export async function criarApp() {
       await api.register(rotasCatalogo, { prefix: '/catalogo' });
       await api.register(rotasEquipe, { prefix: '/equipe' });
       await api.register(rotasRelatorios, { prefix: '/relatorios' });
+      await api.register(rotasBenu, { prefix: '/integracoes/benu' });
     },
     { prefix: '/api/v1' },
   );

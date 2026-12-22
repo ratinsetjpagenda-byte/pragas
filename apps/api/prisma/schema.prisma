@@ -27,6 +27,9 @@ model Tenant {
   // toda ordem nasce com ele e é ele quem assina o certificado.
   responsavelTecnicoId String?
   criadoEm             DateTime @default(now())
+  // Última leitura das OS do Benu (ver modules/benu) e o que ela fez.
+  benuSincronizadoEm   DateTime?
+  benuResultado        Json?
 
   usuarios           Usuario[]
   clientes           Cliente[]
@@ -66,6 +69,8 @@ model Usuario {
   ultimoLogin  DateTime?
   falhasLogin  Int       @default(0)
   bloqueadoAte DateTime?
+  // Código do funcionário no Benu (cdEmpregado). Liga o técnico das OS importadas.
+  benuId       Int?
   criadoEm     DateTime  @default(now())
   atualizadoEm DateTime  @updatedAt
   deletedAt    DateTime?
@@ -79,6 +84,7 @@ model Usuario {
   auditoria        AuditLog[]
 
   @@unique([tenantId, email])
+  @@unique([tenantId, benuId])
   @@index([tenantId, papel])
   @@map("usuarios")
 }
@@ -143,6 +149,8 @@ model Cliente {
   prospecto     Boolean    @default(false)
   ativo         Boolean    @default(true)
   observacoes   String?
+  // Código do cliente no Benu (cdCliente), quando ele veio de lá.
+  benuId        Int?
   criadoEm      DateTime   @default(now())
   atualizadoEm  DateTime   @updatedAt
   deletedAt     DateTime?
@@ -156,6 +164,7 @@ model Cliente {
   ordens    OrdemServico[]
 
   @@unique([tenantId, documento])
+  @@unique([tenantId, benuId])
   @@index([tenantId, nome])
   @@map("clientes")
 }
@@ -179,6 +188,9 @@ model Endereco {
   lng           Float?
   coordenadasEm DateTime? // quando e por quem as coordenadas foram definidas fica na auditoria
   principal     Boolean   @default(false)
+  // O Benu não manda código de endereço: identificamos pelo CEP, número e rua
+  // (ver modules/benu/mapear.ts). Só nos endereços que vieram de lá.
+  benuChave     String?
   deletedAt     DateTime?
 
   cliente Cliente        @relation(fields: [clienteId], references: [id], onDelete: Cascade)
@@ -187,6 +199,7 @@ model Endereco {
   ordens  OrdemServico[]
 
   @@index([clienteId])
+  @@index([clienteId, benuChave])
   @@map("enderecos")
 }
 
@@ -248,12 +261,14 @@ model TipoServico {
   garantiaMes Int     @default(6)
   exigeQR     Boolean @default(false) // serviço com pontos fixos instalados no cliente
   ativo       Boolean @default(true)
+  benuId      Int? // cdTipoServico no Benu
 
   tenant     Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   ordens     OrdemServico[]
   itensPlano PlanoAcaoItem[]
 
   @@unique([tenantId, nome])
+  @@unique([tenantId, benuId])
   @@map("tipos_servico")
 }
 
@@ -372,11 +387,25 @@ enum Confirmacao {
   CONFIRMADO_EMAIL
 }
 
+// Quem é dono da OS. Cada OS tem um dono só, e só ele muda data, técnico,
+// execução e cancelamento: assim as duas agendas nunca brigam pela mesma OS.
+enum OrigemOS {
+  RATINSET
+  BENU // lida do Benu ERP; muda lá e a agenda acompanha (modules/benu)
+}
+
 model OrdemServico {
   id         String     @id @default(cuid())
   tenantId   String
   numero     Int // sequencial por tenant, o "#12345" que o cliente enxerga
   tipoAgenda TipoAgenda @default(SERVICO)
+  origem     OrigemOS   @default(RATINSET)
+
+  // Só nas OS do Benu: o código de lá (cdServicoCliente), a última versão
+  // recebida, como veio, e quando ela mudou.
+  benuId           Int?
+  benuDados        Json?
+  benuAtualizadoEm DateTime?
 
   clienteId     String
   enderecoId    String
@@ -429,6 +458,7 @@ model OrdemServico {
   fotos    OSFoto[]
 
   @@unique([tenantId, numero])
+  @@unique([tenantId, benuId])
   @@index([tenantId, dataAgendada])
   @@index([tenantId, tecnicoId, dataAgendada])
   @@index([tenantId, clienteId])

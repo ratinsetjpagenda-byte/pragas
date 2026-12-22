@@ -32,6 +32,7 @@ export default function OrdemDetalhe() {
   const pontosLidos = new Set(o.leituras.map((l) => l.ponto.id));
 
   const abas: [Aba, string][] = [['dados', 'Dados'], ['execucao', 'Execução'], ['aplicacao', 'Pontos QR']];
+  const doBenu = o.origem === 'BENU';
 
   return (
     <>
@@ -49,6 +50,7 @@ export default function OrdemDetalhe() {
             <div className="flex flex-wrap items-center gap-2">
               <SeloStatus s={o.status} />
               {o.contrato ? <Chip ativo>{o.contrato.numero}</Chip> : <Chip>Avulso</Chip>}
+              {doBenu && <Chip ativo>Benu nº {o.benu?.numero}</Chip>}
             </div>
           </div>
         </div>
@@ -60,6 +62,17 @@ export default function OrdemDetalhe() {
         </div>
 
         <div className="p-6">
+          {doBenu && (
+            <div className="mb-5 rounded-xl border border-ink-200 bg-ink-50 px-4 py-3 text-sm text-ink-700">
+              <b>Esta OS vem do Benu.</b> Data, técnico, check-in e cancelamento são feitos no Benu e chegam aqui sozinhos.
+              Por aqui dá para marcar que o cliente confirmou.
+              {o.benu && (o.benu.tecnicos.length > 1 || o.benu.servicos.length > 1) && (
+                <span className="mt-1 block text-xs text-ink-500">
+                  No Benu: {o.benu.tecnicos.join(', ')} · {o.benu.servicos.join(', ')}
+                </span>
+              )}
+            </div>
+          )}
           {aba === 'dados' && (
             <>
               <Secao titulo="Cliente">
@@ -138,13 +151,13 @@ export default function OrdemDetalhe() {
         </div>
 
         <div className="flex flex-wrap gap-2 border-t border-ink-100 bg-ink-50 p-4">
-          {o.status !== 'CONCLUIDO' && o.status !== 'CANCELADO' && (
+          {!doBenu && o.status !== 'CONCLUIDO' && o.status !== 'CANCELADO' && (
             <Link to={`/campo/os/${o.id}`} className="btn btn-dark btn-md">📱 Abrir no modo campo</Link>
           )}
           {tem('ADMIN', 'OPERADOR') && o.status === 'AGENDADO' && o.confirmacao === 'NAO_CONFIRMADO' && (
             <button onClick={() => acao.mutate({ caminho: '/confirmacao', metodo: 'PATCH', corpo: { confirmacao: 'CONFIRMADO_MANUAL' } }, { onSuccess: () => toast('Marcado como confirmado') })} className="btn btn-gh btn-md">✓ Cliente confirmou</button>
           )}
-          {tem('ADMIN', 'OPERADOR') && o.status === 'AGENDADO' && (
+          {tem('ADMIN', 'OPERADOR') && o.status === 'AGENDADO' && !doBenu && (
             <button onClick={() => setCancelar(true)} className="btn btn-gh btn-md ml-auto">Cancelar OS</button>
           )}
         </div>

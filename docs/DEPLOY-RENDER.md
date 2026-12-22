@@ -90,6 +90,27 @@ curl -H "X-Forwarded-For: 6.6.6.6" "https://ENDERECO/health?teste-ip=1"
 Em **Logs**, procure `teste-ip`. O `remoteAddress` tem que ser o seu IP
 (https://meuip.com.br), nunca `6.6.6.6` nem um `10.x` ou `172.x`.
 
+## 4b. Ligar a leitura do Benu
+
+A agenda lê as OS do Benu sozinha (a cada 15 min e sempre que o serviço acorda).
+Sem a chave, fica desligada e o resto funciona normal.
+
+1. No Benu: RH > Cadastros > Funcionários > (funcionário) > aba Básico > **Chave Integração de API**.
+   Só aparece para o próprio funcionário, com perfil de acesso total.
+2. No Render: serviço `ratinset` > **Environment** > *Add Environment Variable*:
+   `BENU_TOKEN` = a chave inteira. Salvar (o serviço reinicia).
+3. Na agenda, como administrador, aparece **Benu: lido às HH:MM ↻**. Clicar lê na hora.
+
+A chave vale até a senha daquele funcionário mudar. Trocou a senha → gerar a
+chave nova e substituir o `BENU_TOKEN`. Se o selo ficar **⚠**, passe o mouse:
+"recusou a chave" é exatamente isso.
+
+Como funciona: OS que veio do Benu é do Benu. Data, técnico, check-in e
+cancelamento são feitos lá; aqui ela aparece com o selo "Benu" e não pode
+ser arrastada nem cancelada. Clientes, endereços e técnicos que não existem
+aqui são criados na primeira leitura (técnico novo fica sem acesso até o
+admin trocar e-mail e senha em Equipe).
+
 ## 5. Quando o cliente decidir pagar: domínio
 
 1. Registre o domínio no Registro.br, no CNPJ da Ratinset.

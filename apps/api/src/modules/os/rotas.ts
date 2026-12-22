@@ -9,6 +9,7 @@ import {
   carregarOS,
   conflitosDoTecnico,
   exigirStatus,
+  exigirOrigemRatinset,
   pendenciasParaConcluir,
   proximoNumero,
 } from './servico.js';
@@ -44,6 +45,21 @@ const agendarSchema = z.object({
 
 type UsuarioReq = ReturnType<typeof contexto>;
 
+/** O que a tela mostra de uma OS do Benu: o que não cabe nos nossos campos. */
+function resumoBenu(benuId: number | null, dados: unknown) {
+  if (benuId == null) return null;
+  const os = ((dados as { os?: Record<string, unknown> } | null)?.os ?? {}) as Record<string, unknown>;
+  const lista = <T,>(v: unknown) => (Array.isArray(v) ? (v as T[]) : []);
+  return {
+    numero: benuId,
+    reagendamentos: typeof os.qtReagentamentos === 'number' ? os.qtReagentamentos : null,
+    // A OS do Benu pode ter mais de um técnico e de um serviço; aqui guardamos o primeiro.
+    tecnicos: lista<{ nmEmpregado?: string }>(os.empregadosTecnicos).map((t) => t.nmEmpregado ?? '').filter(Boolean),
+    servicos: lista<{ nmServico?: string }>(os.tipoServicos).map((t) => t.nmServico ?? '').filter(Boolean),
+    vendedor: typeof os.nmEmpregadoVendedor === 'string' ? os.nmEmpregadoVendedor : null,
+  };
+}
+
 /**
  * Formato ÚNICO de resposta da OS — usado pela consulta e por todas as ações.
  * Antes, as ações devolviam um formato menor: o app de campo substituía os dados
@@ -57,8 +73,10 @@ async function responderOS(u: UsuarioReq, osId: string) {
         orderBy: { codigo: 'asc' },
       })
     : [];
-  const pendencias = os.status === 'EM_ANDAMENTO' ? await pendenciasParaConcluir(os.id) : [];
-  return { ...os, pontosDoLocal, pendencias };
+  const pendencias = os.status === 'EM_ANDAMENTO' && os.origem === 'RATINSET' ? await pendenciasParaConcluir(os.id) : [];
+  // A cópia crua do Benu fica no banco; a tela só precisa de um resumo.
+  const { benuDados, ...resto } = os;
+  return { ...resto, pontosDoLocal, pendencias, benu: resumoBenu(os.benuId, benuDados) };
 }
 
 export default async function rotasOS(app: FastifyInstance) {
@@ -100,7 +118,7 @@ export default async function rotasOS(app: FastifyInstance) {
         take: f.porPagina,
         select: {
           id: true, numero: true, tipoAgenda: true, dataAgendada: true, duracaoMin: true,
-          status: true, execucao: true, confirmacao: true,
+          status: true, execucao: true, confirmacao: true, origem: true,
           cliente: { select: { id: true, nome: true } },
           endereco: { select: { logradouro: true, numero: true, bairro: true, lat: true, lng: true } },
           tipoServico: { select: { id: true, nome: true, exigeQR: true } },
@@ -196,6 +214,7 @@ export default async function rotasOS(app: FastifyInstance) {
       .parse(req.body);
 
     const os = await carregarOS(u, osId);
+    exigirOrigemRatinset(os.origem, 'reagendar');
     exigirStatus(os.status, ['AGENDADO'], 'reagendar');
 
     const tecnicoId = d.tecnicoId ?? os.tecnicoId;
@@ -242,6 +261,7 @@ export default async function rotasOS(app: FastifyInstance) {
     const g = z.object(coords).parse(req.body ?? {});
 
     const os = await carregarOS(u, osId);
+    exigirOrigemRatinset(os.origem, 'fazer o check-in');
     exigirStatus(os.status, ['AGENDADO'], 'fazer check-in em');
     conferirPresenca(os.endereco, g);
 
@@ -269,6 +289,7 @@ export default async function rotasOS(app: FastifyInstance) {
       .parse(req.body);
 
     const os = await carregarOS(u, osId);
+    exigirOrigemRatinset(os.origem, 'registrar os pontos');
     exigirStatus(os.status, ['EM_ANDAMENTO'], 'registrar ponto em');
 
     const ponto = await prisma.pontoQR.findFirst({
@@ -308,6 +329,7 @@ export default async function rotasOS(app: FastifyInstance) {
       imagem: z.string().regex(/^data:image\/png;base64,[A-Za-z0-9+/=]{100,}$/, 'Assinatura inválida.').max(400_000),
     }).parse(req.body);
     const os = await carregarOS(u, osId);
+    exigirOrigemRatinset(os.origem, 'colher a assinatura');
     exigirStatus(os.status, ['EM_ANDAMENTO'], 'coletar assinatura em');
     await prisma.ordemServico.update({
       where: { id: os.id },
@@ -323,6 +345,7 @@ export default async function rotasOS(app: FastifyInstance) {
     const d = z.object({ verificacoes: z.string().max(4000).optional() }).parse(req.body ?? {});
 
     const os = await carregarOS(u, osId);
+    exigirOrigemRatinset(os.origem, 'concluir');
     exigirStatus(os.status, ['EM_ANDAMENTO'], 'concluir');
 
     const faltas = await pendenciasParaConcluir(os.id);
@@ -354,6 +377,7 @@ export default async function rotasOS(app: FastifyInstance) {
     const { id: osId } = id.parse(req.params);
     const { motivo } = z.object({ motivo: z.string().min(3).max(300) }).parse(req.body);
     const os = await carregarOS(u, osId);
+    exigirOrigemRatinset(os.origem, 'marcar como não executada');
     exigirStatus(os.status, ['AGENDADO', 'EM_ANDAMENTO'], 'marcar como não executada');
 
     await prisma.ordemServico.update({
@@ -369,6 +393,7 @@ export default async function rotasOS(app: FastifyInstance) {
     const { id: osId } = id.parse(req.params);
     const { motivo } = z.object({ motivo: z.string().min(3).max(300) }).parse(req.body);
     const os = await carregarOS(u, osId);
+    exigirOrigemRatinset(os.origem, 'cancelar');
     exigirStatus(os.status, ['AGENDADO'], 'cancelar');
 
     await prisma.ordemServico.update({

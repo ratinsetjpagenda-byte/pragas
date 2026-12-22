@@ -43,6 +43,12 @@ services:
         value: "3"
       - key: LOG_LEVEL
         value: info
+      # Leitura das OS do Benu. A chave é segredo: fica só no painel do Render
+      # (sync: false = o Blueprint pede o valor e nunca o guarda no repositório).
+      - key: BENU_TOKEN
+        sync: false
+      - key: BENU_EMPRESA
+        value: ratinset
 
 databases:
   - name: ratinset-db
