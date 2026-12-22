@@ -23,6 +23,9 @@ Thumbs.db
 # dados locais do docker
 .data/
 
+# respostas do teste da API do Benu (têm dado de cliente)
+.benu-teste/
+
 # editor
 .vscode/*
 !.vscode/extensions.json

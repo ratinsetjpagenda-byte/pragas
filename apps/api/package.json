@@ -17,7 +17,8 @@
     "seed": "tsx prisma/seed.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "benu:teste": "tsx scripts/benu-teste.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
