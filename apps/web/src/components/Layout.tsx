@@ -10,7 +10,7 @@ const MENU: { grupo: string; itens: { para: string; nome: string; icone: string;
   { grupo: 'OPERAÇÃO', itens: [
     { para: '/', nome: 'Painel', icone: '📊', papeis: ['ADMIN', 'OPERADOR', 'RT'] },
     { para: '/agenda', nome: 'Agenda', icone: '📅', papeis: ['ADMIN', 'OPERADOR', 'RT'] },
-    { para: '/os', nome: 'Ordens de Serviço', icone: '📄', papeis: ['ADMIN', 'OPERADOR', 'RT'] },
+    { para: '/os', nome: 'Ordens de Serviço', icone: '📄', papeis: ['ADMIN', 'OPERADOR', 'RT', 'TECNICO'] },
   ]},
   { grupo: 'COMERCIAL', itens: [
     { para: '/clientes', nome: 'Clientes', icone: '👥', papeis: ['ADMIN', 'OPERADOR'] },

@@ -37,7 +37,7 @@ export default fp(async (app) => {
     setHeaders(res, caminho) {
       res.setHeader('Content-Security-Policy', CSP_SITE);
       // Câmera (QR) e localização (prova de presença) só para o próprio site.
-      res.setHeader('Permissions-Policy', 'camera=(self), geolocation=(self), microphone=(), payment=()');
+      res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), microphone=(), payment=()');
       // Arquivos com hash no nome nunca mudam; o index.html nunca vai para cache,
       // senão um deploy novo demora a chegar.
       res.setHeader(

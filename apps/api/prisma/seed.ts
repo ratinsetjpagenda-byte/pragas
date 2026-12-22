@@ -63,17 +63,17 @@ async function main() {
     empresarial: await prisma.rota.create({ data: { tenantId: T, nome: 'Rota Empresarial', bairros: 'Cristo, Distrito Industrial, BR-230' } }),
   };
 
-  // ── Tipos de serviço (exigeQR = pontos fixos instalados no cliente) ──
-  const ts = (nome: string, ramo: string, duracaoMin: number, garantiaMes: number, exigeQR = false) =>
-    prisma.tipoServico.create({ data: { tenantId: T, nome, ramo, duracaoMin, garantiaMes, exigeQR } });
+  // ── Tipos de serviço ──
+  const ts = (nome: string, ramo: string, duracaoMin: number, garantiaMes: number) =>
+    prisma.tipoServico.create({ data: { tenantId: T, nome, ramo, duracaoMin, garantiaMes } });
   const S = {
     dedetizacao: await ts('Dedetização geral', 'Controle de pragas', 90, 6),
-    desratizacao: await ts('Desratização', 'Controle de pragas', 120, 3, true),
+    desratizacao: await ts('Desratização', 'Controle de pragas', 120, 3),
     descupinizacao: await ts('Descupinização', 'Controle de pragas', 240, 60),
     baratas: await ts('Controle de baratas', 'Controle de pragas', 60, 6),
     caixaAgua: await ts("Limpeza de caixa d'água", 'Higienização', 90, 6),
     sanitizacao: await ts('Sanitização', 'Higienização', 60, 3),
-    mip: await ts('Manejo Integrado (MIP)', 'Monitoramento', 75, 1, true),
+    mip: await ts('Manejo Integrado (MIP)', 'Monitoramento', 75, 1),
   };
 
   for (const nome of ['Baratas', 'Ratos e camundongos', 'Cupins de solo', 'Cupins de madeira seca', 'Formigas', 'Moscas', 'Mosquitos (Aedes)', 'Escorpiões', 'Aranhas', 'Traças', 'Pombos']) {
@@ -127,19 +127,6 @@ async function main() {
       tel: '(83) 99155-2200', contato: 'Paulo Nóbrega', cargo: 'Proprietário', email: 'reservas@solnascente.com' }),
   };
 
-  // ── Pontos com QR no supermercado e no condomínio ──
-  let seqQR = 0;
-  const ponto = async (c: { id: string; enderecos: { id: string }[] }, codigo: string, tipo: string, local: string) =>
-    prisma.pontoQR.create({
-      data: { tenantId: T, clienteId: c.id, enderecoId: c.enderecos[0]!.id, codigoQR: `RAT-PT-${String(++seqQR).padStart(5, '0')}`, codigo, tipo, local, instaladoEm: dia(-400) },
-    });
-  await ponto(C.redeNorte, 'PPI-01', 'PPI (porta-isca externo)', 'Doca de recebimento');
-  await ponto(C.redeNorte, 'PPI-02', 'PPI (porta-isca externo)', 'Lateral do depósito');
-  await ponto(C.redeNorte, 'EM-01', 'Estação de monitoramento', 'Depósito seco');
-  await ponto(C.redeNorte, 'AL-01', 'Armadilha luminosa', 'Área de manipulação');
-  await ponto(C.vilaSol, 'PPI-01', 'PPI (porta-isca externo)', 'Lixeira do condomínio');
-  await ponto(C.vilaSol, 'PPI-02', 'PPI (porta-isca externo)', 'Subsolo — garagem');
-
   // ── Ordens de serviço ──
   let numero = 12690;
   const os = async (d: {
@@ -156,8 +143,6 @@ async function main() {
         confirmacao: d.confirmacao ?? (concluida ? 'CONFIRMADO_MANUAL' : 'NAO_CONFIRMADO'),
         checkinEm: d.status && d.status !== 'AGENDADO' ? new Date(d.quando.getTime() + 3 * 60000) : null,
         checkoutEm: concluida ? new Date(d.quando.getTime() + d.tipo.duracaoMin * 60000) : null,
-        assinaturaNome: concluida ? 'Responsável no local' : null, assinaturaEm: concluida ? d.quando : null,
-        npsNota: concluida ? 9 : null,
       },
     });
   };
@@ -186,8 +171,8 @@ async function main() {
   //  VOLUME PARA DEMONSTRAÇÃO
   //
   //  Daqui para baixo tudo é aditivo. Os testes assumem coisas do bloco
-  //  acima e nada aqui mexe nelas: o Rede Norte continua com 4 pontos e
-  //  uma única OS agendada (a do Gilson) e o Vila do Sol com 2 pontos.
+  //  acima e nada aqui mexe nelas: o Rede Norte continua com uma única
+  //  OS agendada (a do Gilson).
   //
   //  O histórico ocupa a faixa de numeração ANTERIOR ao bloco acima,
   //  senão uma OS de seis meses atrás receberia número maior que a de
@@ -226,167 +211,81 @@ async function main() {
       tel: '(83) 98700-4512', contato: 'Maria Aparecida Lima', cargo: 'Proprietária', email: 'cidalima@gmail.com' }),
   };
 
-  // ── Pontos com QR nos clientes novos ──────────────────────────────
-  // Os seis primeiros códigos (RAT-PT-00001 a 00006) são os do bloco
-  // acima e os testes dependem deles; estes entram a partir de 00007.
-  await ponto(C2.tambia, 'PPI-01', 'PPI (porta-isca externo)', 'Doca de carga — lado norte');
-  await ponto(C2.tambia, 'PPI-02', 'PPI (porta-isca externo)', 'Doca de carga — lado sul');
-  await ponto(C2.tambia, 'PPI-03', 'PPI (porta-isca externo)', 'Compactador de lixo');
-  await ponto(C2.tambia, 'EM-01', 'Estação de monitoramento', 'Corredor de serviço');
-  await ponto(C2.tambia, 'AL-01', 'Armadilha luminosa', 'Praça de alimentação — centro');
-  await ponto(C2.tambia, 'AL-02', 'Armadilha luminosa', 'Cozinha compartilhada');
-  await ponto(C2.distribuidora, 'PPI-01', 'PPI (porta-isca externo)', 'Portaria');
-  await ponto(C2.distribuidora, 'PPI-02', 'PPI (porta-isca externo)', 'Fundo do galpão');
-  await ponto(C2.distribuidora, 'PPI-03', 'PPI (porta-isca externo)', 'Subsolo — doca 3');
-  await ponto(C2.distribuidora, 'EM-01', 'Estação de monitoramento', 'Estoque de bebidas');
-  await ponto(C2.boiforte, 'PPI-01', 'PPI (porta-isca externo)', 'Área externa dos fundos');
-  await ponto(C2.boiforte, 'AL-01', 'Armadilha luminosa', 'Sala de corte');
-
-  // ── Assinatura do cliente ─────────────────────────────────────────
-  // O traço desenhado no celular, em PNG — o mesmo formato que
-  // POST /os/:id/assinatura aceita. Em SVG a tela mostraria, mas o dado
-  // ficaria diferente de tudo que a API é capaz de gravar.
-  const RUBRICAS = [
-    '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',
-  ];
-  const assinatura = (i: number) => `data:image/png;base64,${RUBRICAS[i % RUBRICAS.length]}`;
-
-  // ── Conclusão completa de uma OS ──────────────────────────────────
-  // Sem isto, a OS concluída fica vazia por dentro: nenhum ponto lido e
-  // nenhuma assinatura numa ordem fechada, que é justamente a tela que
-  // prova o serviço.
-  const CONDICOES = ['Intacta', 'Consumo parcial', 'Consumo total', 'Intacta', 'Violada', 'Intacta'] as const;
-  const ACOES = ['Nenhuma', 'Reposição de isca', 'Reposição de isca', 'Limpeza', 'Substituição', 'Nenhuma'] as const;
-
-  let seqConcl = 0;
-  const concluir = async (
-    o: { id: string; enderecoId: string; dataAgendada: Date; duracaoMin: number },
-    d: { pragas: string[]; pessoa: string; nps?: number; verificacoes?: string },
-  ) => {
-    const i = seqConcl++;
-    const fim = new Date(o.dataAgendada.getTime() + o.duracaoMin * 60_000);
-    const end = await prisma.endereco.findUniqueOrThrow({ where: { id: o.enderecoId } });
-
-    // Coordenada da leitura: perto do endereço, variando alguns metros como
-    // variaria no celular de verdade.
-    const perto = (n: number) => ({
-      lat: (end.lat ?? 0) + (n % 5) * 0.00018 - 0.00036,
-      lng: (end.lng ?? 0) + (n % 3) * 0.00021 - 0.00021,
-      dist: 25 + ((n * 37) % 120),
-    });
-
-    // Todos os pontos ativos do endereço, lidos. Um deles digitado, para a
-    // ficha mostrar a diferença entre escaneado e digitado.
-    const pontos = await prisma.pontoQR.findMany({
-      where: { enderecoId: o.enderecoId, ativo: true, deletedAt: null },
-      orderBy: { codigo: 'asc' },
-    });
-    for (const [n, pt] of pontos.entries()) {
-      const g = perto(i + n);
-      const digitado = n === 1 && i % 3 === 0;
-      await prisma.oSLeitura.create({
-        data: {
-          ordemId: o.id, pontoId: pt.id,
-          lidoEm: new Date(o.dataAgendada.getTime() + (8 + n * 6) * 60_000),
-          lat: g.lat, lng: g.lng, distanciaM: g.dist, manual: digitado,
-          condicao: CONDICOES[(i + n) % CONDICOES.length]!,
-          acao: ACOES[(i + n) % ACOES.length]!,
-          observacao: digitado ? 'Etiqueta ilegível, código digitado no app.' : null,
-        },
-      });
-    }
-
+  // ── Pragas-alvo de uma OS concluída ──
+  const concluir = async (o: { id: string }, d: { pragas: string[] }) => {
     for (const nome of d.pragas) {
       const id = pragaId.get(nome);
       if (id) await prisma.oSPraga.create({ data: { ordemId: o.id, pragaId: id } });
     }
-
-    await prisma.ordemServico.update({
-      where: { id: o.id },
-      data: {
-        assinaturaNome: d.pessoa, assinaturaImagem: assinatura(i), assinaturaEm: fim,
-        npsNota: d.nps ?? 9, verificacoes: d.verificacoes ?? null,
-      },
-    });
   };
 
-  const LAUDO_SUPER =
-    'Pontos de monitoramento conferidos e repostos. Recomendações ao cliente: vedar a fresta sob a porta da doca, ' +
-    'retirar o entulho acumulado na lateral do depósito e manter as lixeiras tampadas. Reinspeção prevista em 30 dias.';
-  const LAUDO_COZINHA =
-    'Aplicação em frestas, ralos e rodapés. Recomendações: higienizar o ralo da área de preparo diariamente, ' +
-    'corrigir o sifão solto sob a pia e não deixar resíduo orgânico no local após o fechamento.';
 
   // ── Histórico ─────────────────────────────────────────────────────
   numero = 12600; // faixa anterior à do bloco acima
 
-  const hist: { c: typeof C.mare; t: typeof S.mip; k: string; d: number; h: number; pragas: string[]; pessoa: string; nps?: number; laudo?: string}[] = [
+  const hist: { c: typeof C.mare; t: typeof S.mip; k: string; d: number; h: number; pragas: string[] }[] = [
     // Supermercado Rede Norte — MIP mensal, a prova de recorrência
-    { c: C.redeNorte, t: S.mip, k: 'gilson', d: -175, h: 7, pragas: ['Ratos e camundongos', 'Baratas'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER },
-    { c: C.redeNorte, t: S.mip, k: 'gilson', d: -145, h: 7, pragas: ['Ratos e camundongos'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER },
-    { c: C.redeNorte, t: S.desratizacao, k: 'gilson', d: -130, h: 8, pragas: ['Ratos e camundongos'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER },
-    { c: C.redeNorte, t: S.mip, k: 'gilson', d: -115, h: 7, pragas: ['Ratos e camundongos', 'Moscas'], pessoa: 'Fábio Lins', nps: 10, laudo: LAUDO_SUPER },
-    { c: C.redeNorte, t: S.mip, k: 'marcio', d: -85, h: 7, pragas: ['Ratos e camundongos'], pessoa: 'Juliana Alves', laudo: LAUDO_SUPER },
-    { c: C.redeNorte, t: S.desratizacao, k: 'gilson', d: -70, h: 8, pragas: ['Ratos e camundongos'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER },
-    { c: C.redeNorte, t: S.mip, k: 'gilson', d: -55, h: 7, pragas: ['Ratos e camundongos', 'Baratas'], pessoa: 'Fábio Lins', nps: 10, laudo: LAUDO_SUPER },
-    { c: C.redeNorte, t: S.mip, k: 'marcio', d: -25, h: 7, pragas: ['Ratos e camundongos'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER },
+    { c: C.redeNorte, t: S.mip, k: 'gilson', d: -175, h: 7, pragas: ['Ratos e camundongos', 'Baratas'] },
+    { c: C.redeNorte, t: S.mip, k: 'gilson', d: -145, h: 7, pragas: ['Ratos e camundongos'] },
+    { c: C.redeNorte, t: S.desratizacao, k: 'gilson', d: -130, h: 8, pragas: ['Ratos e camundongos'] },
+    { c: C.redeNorte, t: S.mip, k: 'gilson', d: -115, h: 7, pragas: ['Ratos e camundongos', 'Moscas'] },
+    { c: C.redeNorte, t: S.mip, k: 'marcio', d: -85, h: 7, pragas: ['Ratos e camundongos'] },
+    { c: C.redeNorte, t: S.desratizacao, k: 'gilson', d: -70, h: 8, pragas: ['Ratos e camundongos'] },
+    { c: C.redeNorte, t: S.mip, k: 'gilson', d: -55, h: 7, pragas: ['Ratos e camundongos', 'Baratas'] },
+    { c: C.redeNorte, t: S.mip, k: 'marcio', d: -25, h: 7, pragas: ['Ratos e camundongos'] },
 
-    // Praça de Alimentação Tambiá — seis pontos, o maior local
-    { c: C2.tambia, t: S.mip, k: 'marcio', d: -150, h: 22, pragas: ['Baratas', 'Ratos e camundongos', 'Moscas'], pessoa: 'Rogério Cavalcanti', laudo: LAUDO_SUPER },
-    { c: C2.tambia, t: S.mip, k: 'marcio', d: -120, h: 22, pragas: ['Baratas', 'Moscas'], pessoa: 'Rogério Cavalcanti', nps: 10, laudo: LAUDO_SUPER },
-    { c: C2.tambia, t: S.baratas, k: 'damiao', d: -95, h: 22, pragas: ['Baratas'], pessoa: 'Rogério Cavalcanti', laudo: LAUDO_COZINHA },
-    { c: C2.tambia, t: S.mip, k: 'marcio', d: -60, h: 22, pragas: ['Baratas', 'Ratos e camundongos'], pessoa: 'Rogério Cavalcanti', laudo: LAUDO_SUPER },
-    { c: C2.tambia, t: S.mip, k: 'marcio', d: -30, h: 22, pragas: ['Baratas'], pessoa: 'Rogério Cavalcanti', nps: 8, laudo: LAUDO_SUPER },
+    // Praça de Alimentação Tambiá — o maior local
+    { c: C2.tambia, t: S.mip, k: 'marcio', d: -150, h: 22, pragas: ['Baratas', 'Ratos e camundongos', 'Moscas'] },
+    { c: C2.tambia, t: S.mip, k: 'marcio', d: -120, h: 22, pragas: ['Baratas', 'Moscas'] },
+    { c: C2.tambia, t: S.baratas, k: 'damiao', d: -95, h: 22, pragas: ['Baratas'] },
+    { c: C2.tambia, t: S.mip, k: 'marcio', d: -60, h: 22, pragas: ['Baratas', 'Ratos e camundongos'] },
+    { c: C2.tambia, t: S.mip, k: 'marcio', d: -30, h: 22, pragas: ['Baratas'] },
 
     // Distribuidora Alvorada — galpão com subsolo
-    { c: C2.distribuidora, t: S.desratizacao, k: 'gildivan', d: -140, h: 8, pragas: ['Ratos e camundongos'], pessoa: 'Wagner Dantas', laudo: LAUDO_SUPER },
-    { c: C2.distribuidora, t: S.desratizacao, k: 'gildivan', d: -80, h: 8, pragas: ['Ratos e camundongos'], pessoa: 'Wagner Dantas', nps: 9, laudo: LAUDO_SUPER },
-    { c: C2.distribuidora, t: S.mip, k: 'gildivan', d: -35, h: 8, pragas: ['Ratos e camundongos', 'Aranhas'], pessoa: 'Wagner Dantas', laudo: LAUDO_SUPER },
+    { c: C2.distribuidora, t: S.desratizacao, k: 'gildivan', d: -140, h: 8, pragas: ['Ratos e camundongos'] },
+    { c: C2.distribuidora, t: S.desratizacao, k: 'gildivan', d: -80, h: 8, pragas: ['Ratos e camundongos'] },
+    { c: C2.distribuidora, t: S.mip, k: 'gildivan', d: -35, h: 8, pragas: ['Ratos e camundongos', 'Aranhas'] },
 
     // Açougue Boi Forte
-    { c: C2.boiforte, t: S.dedetizacao, k: 'damiao', d: -110, h: 18, pragas: ['Moscas', 'Baratas'], pessoa: 'Edilson Braga', laudo: LAUDO_COZINHA },
-    { c: C2.boiforte, t: S.desratizacao, k: 'damiao', d: -50, h: 18, pragas: ['Ratos e camundongos'], pessoa: 'Edilson Braga', nps: 10, laudo: LAUDO_SUPER },
+    { c: C2.boiforte, t: S.dedetizacao, k: 'damiao', d: -110, h: 18, pragas: ['Moscas', 'Baratas'] },
+    { c: C2.boiforte, t: S.desratizacao, k: 'damiao', d: -50, h: 18, pragas: ['Ratos e camundongos'] },
 
     // Condomínio Vila do Sol — trimestral
-    { c: C.vilaSol, t: S.desratizacao, k: 'gildivan', d: -160, h: 9, pragas: ['Ratos e camundongos'], pessoa: 'Marcos Tavares', laudo: LAUDO_SUPER },
-    { c: C.vilaSol, t: S.desratizacao, k: 'gildivan', d: -75, h: 9, pragas: ['Ratos e camundongos'], pessoa: 'Marcos Tavares', nps: 8, laudo: LAUDO_SUPER },
+    { c: C.vilaSol, t: S.desratizacao, k: 'gildivan', d: -160, h: 9, pragas: ['Ratos e camundongos'] },
+    { c: C.vilaSol, t: S.desratizacao, k: 'gildivan', d: -75, h: 9, pragas: ['Ratos e camundongos'] },
 
     // Restaurante Maré Alta
-    { c: C.mare, t: S.baratas, k: 'damiao', d: -155, h: 15, pragas: ['Baratas'], pessoa: 'Ricardo Maia', laudo: LAUDO_COZINHA },
-    { c: C.mare, t: S.baratas, k: 'damiao', d: -122, h: 15, pragas: ['Baratas', 'Formigas'], pessoa: 'Ricardo Maia', laudo: LAUDO_COZINHA },
-    { c: C.mare, t: S.dedetizacao, k: 'damiao', d: -61, h: 15, pragas: ['Baratas', 'Moscas'], pessoa: 'Ricardo Maia', nps: 10, laudo: LAUDO_COZINHA },
+    { c: C.mare, t: S.baratas, k: 'damiao', d: -155, h: 15, pragas: ['Baratas'] },
+    { c: C.mare, t: S.baratas, k: 'damiao', d: -122, h: 15, pragas: ['Baratas', 'Formigas'] },
+    { c: C.mare, t: S.dedetizacao, k: 'damiao', d: -61, h: 15, pragas: ['Baratas', 'Moscas'] },
 
     // Padaria Pão do Bessa
-    { c: C.padaria, t: S.sanitizacao, k: 'telles', d: -135, h: 16, pragas: ['Moscas'], pessoa: 'Josivan Pereira', laudo: LAUDO_COZINHA },
-    { c: C.padaria, t: S.baratas, k: 'telles', d: -66, h: 16, pragas: ['Baratas', 'Formigas'], pessoa: 'Josivan Pereira', nps: 9, laudo: LAUDO_COZINHA },
+    { c: C.padaria, t: S.sanitizacao, k: 'telles', d: -135, h: 16, pragas: ['Moscas'] },
+    { c: C.padaria, t: S.baratas, k: 'telles', d: -66, h: 16, pragas: ['Baratas', 'Formigas'] },
 
     // Colégio Novo Rumo e Escola Dom Pedro — só em férias ou fim de semana
-    { c: C.colegio, t: S.dedetizacao, k: 'telles', d: -170, h: 8, pragas: ['Baratas', 'Escorpiões'], pessoa: 'Cláudia Bezerra', laudo: LAUDO_COZINHA },
-    { c: C.colegio, t: S.caixaAgua, k: 'telles', d: -100, h: 8, pragas: [], pessoa: 'Cláudia Bezerra', nps: 10 },
-    { c: C2.dompedro, t: S.dedetizacao, k: 'telles', d: -90, h: 8, pragas: ['Baratas', 'Escorpiões', 'Formigas'], pessoa: 'Sandra Figueiredo', laudo: LAUDO_COZINHA },
-    { c: C2.dompedro, t: S.desratizacao, k: 'gildivan', d: -40, h: 8, pragas: ['Ratos e camundongos'], pessoa: 'Sandra Figueiredo' },
+    { c: C.colegio, t: S.dedetizacao, k: 'telles', d: -170, h: 8, pragas: ['Baratas', 'Escorpiões'] },
+    { c: C.colegio, t: S.caixaAgua, k: 'telles', d: -100, h: 8, pragas: [] },
+    { c: C2.dompedro, t: S.dedetizacao, k: 'telles', d: -90, h: 8, pragas: ['Baratas', 'Escorpiões', 'Formigas'] },
+    { c: C2.dompedro, t: S.desratizacao, k: 'gildivan', d: -40, h: 8, pragas: ['Ratos e camundongos'] },
 
     // Clientes menores
-    { c: C2.petvida, t: S.dedetizacao, k: 'marcio', d: -105, h: 19, pragas: ['Formigas', 'Baratas'], pessoa: 'Dra. Helena Marques', laudo: LAUDO_COZINHA },
-    { c: C2.petvida, t: S.sanitizacao, k: 'marcio', d: -45, h: 19, pragas: [], pessoa: 'Dra. Helena Marques', nps: 10 },
-    { c: C2.tapioca, t: S.baratas, k: 'telles', d: -72, h: 17, pragas: ['Baratas'], pessoa: 'Lúcia Vieira', laudo: LAUDO_COZINHA },
-    { c: C2.jose, t: S.descupinizacao, k: 'gilson', d: -128, h: 9, pragas: ['Cupins de solo', 'Cupins de madeira seca'], pessoa: 'José Carlos Varela', nps: 10 },
-    { c: C2.jose, t: S.dedetizacao, k: 'damiao', d: -42, h: 14, pragas: ['Escorpiões', 'Aranhas'], pessoa: 'José Carlos Varela', nps: 7 },
-    { c: C.ana, t: S.baratas, k: 'gilson', d: -58, h: 10, pragas: ['Baratas'], pessoa: 'Ana Beatriz Correia', nps: 9 },
+    { c: C2.petvida, t: S.dedetizacao, k: 'marcio', d: -105, h: 19, pragas: ['Formigas', 'Baratas'] },
+    { c: C2.petvida, t: S.sanitizacao, k: 'marcio', d: -45, h: 19, pragas: [] },
+    { c: C2.tapioca, t: S.baratas, k: 'telles', d: -72, h: 17, pragas: ['Baratas'] },
+    { c: C2.jose, t: S.descupinizacao, k: 'gilson', d: -128, h: 9, pragas: ['Cupins de solo', 'Cupins de madeira seca'] },
+    { c: C2.jose, t: S.dedetizacao, k: 'damiao', d: -42, h: 14, pragas: ['Escorpiões', 'Aranhas'] },
+    { c: C.ana, t: S.baratas, k: 'gilson', d: -58, h: 10, pragas: ['Baratas'] },
   ];
 
   for (const h of hist) {
     const o = await os({
       cliente: h.c, tipo: h.t, tecnico: h.k, quando: dia(h.d, h.h), status: 'CONCLUIDO',
     });
-    await concluir(o, { pragas: h.pragas, pessoa: h.pessoa, nps: h.nps, verificacoes: h.laudo });
+    await concluir(o, { pragas: h.pragas });
   }
 
-  // As OS concluídas do bloco acima nasceram sem produto, sem leitura e sem
-  // assinatura. Uma delas é a "concluída hoje" que aparece no painel, e abrir
-  // uma ordem fechada e vazia é o pior detalhe possível numa demonstração.
+  // As OS concluídas do primeiro bloco nasceram sem pragas-alvo.
   const pragasPorServico: Record<string, string[]> = {
     'Desratização': ['Ratos e camundongos'],
     'Manejo Integrado (MIP)': ['Ratos e camundongos', 'Baratas'],
@@ -397,15 +296,11 @@ async function main() {
     "Limpeza de caixa d'água": [],
   };
   const pendentes = await prisma.ordemServico.findMany({
-    where: { tenantId: T, status: 'CONCLUIDO', assinaturaImagem: null },
-    include: { tipoServico: true, cliente: { include: { contatos: true } } },
+    where: { tenantId: T, status: 'CONCLUIDO', pragas: { none: {} } },
+    include: { tipoServico: true },
   });
   for (const o of pendentes) {
-    await concluir(o, {
-      pragas: pragasPorServico[o.tipoServico.nome] ?? [],
-      pessoa: o.cliente.contatos[0]?.nome ?? 'Responsável no local',
-      verificacoes: o.tipoServico.exigeQR ? LAUDO_SUPER : LAUDO_COZINHA,
-    });
+    await concluir(o, { pragas: pragasPorServico[o.tipoServico.nome] ?? [] });
   }
 
   // Uma não executada e uma cancelada: a lista de OS precisa dos dois estados.

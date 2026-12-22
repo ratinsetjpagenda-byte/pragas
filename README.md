@@ -1,16 +1,15 @@
 # Ratinset — CRM de controle de pragas
 
 Agenda da operação ao lado do Benu ERP (lê as OS de lá), carteira de clientes e
-Ordem de Serviço, com app de campo em que o técnico **comprova a ida ao cliente**
-lendo QR no local com GPS.
+Ordem de Serviço.
 
-É um **CRM, não um ERP**: cuida do relacionamento com o cliente e da *prova* do
-serviço executado. Estoque, produto aplicado e financeiro ficaram fora do escopo —
-quem controla isso é o sistema contábil da empresa.
+É um **CRM, não um ERP**: cuida do relacionamento com o cliente e da agenda.
+Estoque, financeiro e a execução em campo (check-in, conclusão) ficam no Benu e
+no app dele — a agenda daqui lê de lá.
 
 ```
 apps/api   → API (Node 22 · Fastify · Prisma · PostgreSQL 16 · Redis)
-apps/web   → Frontend (React 19 · Vite · Tailwind 4) — escritório e app de campo
+apps/web   → Frontend (React 19 · Vite · Tailwind 4) — escritório
 docs/      → Deploy, segurança e decisões pendentes com o cliente
 infra/     → Backup do banco
 ratinset.html → Protótipo aprovado na validação (referência visual)
@@ -32,7 +31,6 @@ docker compose exec api npx tsx prisma/seed.ts         # dados de exemplo
 | O quê | Onde |
 |---|---|
 | Sistema (escritório) | http://localhost:5173 |
-| App de campo | http://localhost:5173/campo (entre como técnico) |
 | Documentação da API | http://localhost:3333/docs |
 
 **Usuários do seed** — senha de todos: `Ratinset@2026`
@@ -46,11 +44,6 @@ docker compose exec api npx tsx prisma/seed.ts         # dados de exemplo
 
 > As datas do seed são **relativas ao dia em que ele roda**: rode de novo para a
 > agenda cair em hoje.
->
-> Para ver o fluxo completo de QR, entre como **gilson** e abra a OS das 11:00 do
-> Supermercado Rede Norte. Sem câmera no computador, use "Etiqueta danificada?
-> Digitar código": pontos `RAT-PT-00001` a `00004`. O GPS precisa estar perto de
-> −7.1500, −34.8750.
 
 O código em `apps/api/src` e `apps/web/src` recarrega sozinho ao salvar.
 
@@ -68,13 +61,8 @@ no Benu; aqui aparece com o selo "Benu" (ver docs/DEPLOY-RENDER.md, item 4b).
 **Agenda e OS** — agendamento com detecção de conflito de horário do técnico. O
 Responsável Técnico da empresa entra sozinho em toda OS e é quem assina o certificado.
 
-**Prova de presença** — o coração do sistema. O QR prova *qual* ponto; o GPS prova
-*onde*. QR de outro endereço é recusado, e leitura fora do raio também. Etiqueta
-danificada pode ser digitada, mas o GPS continua sendo conferido e a leitura fica
-marcada como digitada.
-
-**Conclusão travada** — a OS só fecha com check-in feito, todos os pontos do local
-lidos (quando o serviço tem pontos fixos) e assinatura do cliente desenhada na tela.
+**Execução** — check-in e conclusão são feitos no app do Benu e chegam na OS pela
+leitura. O app de campo próprio (QR com GPS e assinatura) saiu em 22/12/2026.
 
 ---
 
@@ -88,8 +76,8 @@ docker compose -f docker-compose.test.yml up -d
 cd apps/api && npm install && npm test
 ```
 
-41 testes cobrindo as regras que importam: GPS no check-in, QR de ponto (inclusive QR
-de outro cliente e leitura longe do local), travas de fechamento da OS, a OS sem
+42 testes cobrindo as regras que importam: leitura do Benu (horário, remarcação,
+cancelamento, OS do Benu travada aqui), conflito de horário no agendamento, a OS sem
 dinheiro, RT automático, bloqueio contra força bruta, rotação de token, isolamento
 entre empresas e CORS.
 

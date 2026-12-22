@@ -27,27 +27,23 @@ export interface OSResumo {
   origem?: 'RATINSET' | 'BENU';
   cliente: { id: string; nome: string };
   endereco: { logradouro: string; numero: string; bairro: string; lat?: number | null; lng?: number | null };
-  tipoServico: { id: string; nome: string; exigeQR: boolean };
+  tipoServico: { id: string; nome: string };
   tecnico: { id: string; nome: string };
 }
 
-export interface PontoQR { id: string; codigoQR: string; codigo: string; tipo: string; local: string }
 
 export interface OSDetalhe extends Omit<OSResumo, 'cliente' | 'endereco' | 'tipoServico'> {
   execucao: string; motivoNaoExecucao?: string | null;
   checkinEm?: string | null; checkoutEm?: string | null;
-  observacoes?: string | null; verificacoes?: string | null;
-  assinaturaNome?: string | null; assinaturaImagem?: string | null; assinaturaEm?: string | null; garantiaMeses: number;
+  observacoes?: string | null;
+  garantiaMeses: number;
   cliente: { id: string; nome: string; razaoSocial?: string | null; documento: string;
     contatos: { nome: string; cargo?: string | null; telefone?: string | null; paraOS: boolean }[];
     telefones: { numero: string; tipo: string }[] };
   endereco: Endereco;
-  tipoServico: { id: string; nome: string; exigeQR: boolean; garantiaMes: number };
+  tipoServico: { id: string; nome: string; garantiaMes: number };
   responsavelTecnico?: { id: string; nome: string; registroCRQ?: string | null } | null;
   pragas: { praga: { nome: string } }[];
-  leituras: { id: string; lidoEm: string; condicao: string; acao: string; distanciaM?: number | null; manual?: boolean; ponto: PontoQR }[];
-  pontosDoLocal: PontoQR[];
-  pendencias: string[];
   benu?: { numero: number; reagendamentos: number | null; tecnicos: string[]; servicos: string[]; vendedor: string | null } | null;
 }
 

@@ -41,11 +41,6 @@ const schema = z.object({
 
   BODY_LIMIT_BYTES: z.coerce.number().int().positive().default(1_048_576), // 1 MB
 
-  // Raio em metros em que a leitura do QR é aceita. GPS de celular erra 10–50 m;
-  // em galpão e subsolo pode passar de 100 m. 300 m é folgado sem abrir brecha.
-  GEOFENCE_METROS: z.coerce.number().int().positive().default(300),
-  // Sem sinal de GPS: bloquear ou só registrar? 'bloquear' é o mais seguro.
-  GEOFENCE_SEM_GPS: z.enum(['bloquear', 'registrar']).default('registrar'),
   SEED_SENHA_PADRAO: z.string().min(8).default('Ratinset@2026'),
 
   EXPOR_DOCS: z.coerce.boolean().default(true),

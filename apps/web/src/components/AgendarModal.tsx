@@ -10,7 +10,7 @@ import { documento as formatarDoc } from '../lib/formato';
 
 interface ClienteLista { id: string; nome: string; documento: string; enderecos: Endereco[] }
 interface ClienteFicha { id: string; nome: string; enderecos: Endereco[] }
-interface TipoServico { id: string; nome: string; duracaoMin: number; exigeQR: boolean }
+interface TipoServico { id: string; nome: string; duracaoMin: number }
 interface Pessoa { id: string; nome: string; papel: string }
 
 export default function AgendarModal({ aberto, aoFechar, inicial }: {
@@ -174,7 +174,7 @@ export default function AgendarModal({ aberto, aoFechar, inicial }: {
               <label className="lbl">Tipo de serviço *</label>
               <select className="fld" value={f.tipoServicoId} onChange={(e) => mudar('tipoServicoId', e.target.value)}>
                 <option value="">— selecione —</option>
-                {tipos.data?.map((t) => <option key={t.id} value={t.id}>{t.nome} · {t.duracaoMin} min{t.exigeQR ? ' · pontos com QR' : ''}</option>)}
+                {tipos.data?.map((t) => <option key={t.id} value={t.id}>{t.nome} · {t.duracaoMin} min</option>)}
               </select>
             </div>
             <div><label className="lbl">Data *</label><input type="date" className="fld" value={f.data} onChange={(e) => mudar('data', e.target.value)} /></div>

@@ -142,7 +142,6 @@ export default async function rotasClientes(app: FastifyInstance) {
         enderecos: { where: { deletedAt: null }, include: { rota: true }, orderBy: { principal: 'desc' } },
         telefones: true,
         contatos: true,
-        pontos: { where: { deletedAt: null }, orderBy: { codigo: 'asc' } },
         ordens: {
           where: { deletedAt: null },
           orderBy: { dataAgendada: 'desc' },
@@ -264,39 +263,6 @@ export default async function rotasClientes(app: FastifyInstance) {
     const c = await prisma.cliente.findFirst({ where: { id, tenantId: u.tenantId, deletedAt: null } });
     if (!c) throw ErroNaoEncontrado('Cliente');
     return rep.status(201).send(await prisma.contato.create({ data: { ...d, clienteId: id } }));
-  });
-
-  /** Instala um ponto e gera o código que vai impresso na etiqueta QR. */
-  app.post('/:id/pontos', { preHandler: [escrever] }, async (req, rep) => {
-    const u = contexto(req);
-    const { id } = z.object({ id: z.string() }).parse(req.params);
-    const d = z
-      .object({
-        enderecoId: z.string(),
-        codigo: z.string().min(1).max(20),
-        tipo: z.string().min(2).max(60),
-        local: z.string().min(2).max(120),
-      })
-      .parse(req.body);
-
-    const endereco = await prisma.endereco.findFirst({
-      where: { id: d.enderecoId, clienteId: id, cliente: { tenantId: u.tenantId }, deletedAt: null },
-    });
-    if (!endereco) throw ErroValidacao('Endereço não pertence a este cliente.');
-
-    const ponto = await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'qr:' + u.tenantId}))`;
-      const qtd = await tx.pontoQR.count({ where: { tenantId: u.tenantId } });
-      return tx.pontoQR.create({
-        data: {
-          tenantId: u.tenantId, clienteId: id, enderecoId: d.enderecoId,
-          codigoQR: `RAT-PT-${String(qtd + 1).padStart(5, '0')}`,
-          codigo: d.codigo, tipo: d.tipo, local: d.local,
-        },
-      });
-    });
-    await auditar(req, { acao: 'ponto.instalar', entidade: 'PontoQR', entidadeId: ponto.id, depois: ponto });
-    return rep.status(201).send(ponto);
   });
 
   app.delete('/:id', { preHandler: [app.exigirPapel('ADMIN')] }, async (req) => {

@@ -12,8 +12,6 @@ export const includeDetalhe = {
   tecnico: { select: { id: true, nome: true } },
   responsavelTecnico: { select: { id: true, nome: true, registroCRQ: true } },
   pragas: { include: { praga: true } },
-  leituras: { include: { ponto: true } },
-  fotos: true,
 } satisfies Prisma.OrdemServicoInclude;
 
 /**
@@ -70,40 +68,6 @@ export async function conflitosDoTecnico(
     const oFim = new Date(o.dataAgendada.getTime() + o.duracaoMin * 60_000);
     return o.dataAgendada < fim && oFim > inicio;
   });
-}
-
-/**
- * O que ainda impede a OS de ser concluída.
- * Mesma função usada pela API (para bloquear) e pelo app (para mostrar a lista do que falta).
- */
-export async function pendenciasParaConcluir(osId: string) {
-  const os = await prisma.ordemServico.findUniqueOrThrow({
-    where: { id: osId },
-    include: { tipoServico: true, leituras: true },
-  });
-
-  const faltas: string[] = [];
-
-  if (!os.checkinEm) faltas.push('Fazer o check-in no local.');
-
-  // Serviço com pontos fixos: todos os pontos ativos do endereço precisam ser lidos.
-  if (os.tipoServico.exigeQR) {
-    const pontos = await prisma.pontoQR.findMany({
-      where: { enderecoId: os.enderecoId, ativo: true, deletedAt: null },
-      select: { id: true, codigo: true },
-    });
-    const lidos = new Set(os.leituras.map((l) => l.pontoId));
-    const faltando = pontos.filter((p) => !lidos.has(p.id));
-    if (faltando.length) {
-      faltas.push(
-        `Escanear ${faltando.length} ponto(s) ainda não lido(s): ${faltando.map((p) => p.codigo).join(', ')}.`,
-      );
-    }
-  }
-
-  if (!os.assinaturaImagem) faltas.push('Coletar a assinatura do cliente.');
-
-  return faltas;
 }
 
 export function exigirStatus(atual: string, permitidos: string[], acao: string) {

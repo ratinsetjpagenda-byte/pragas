@@ -12,7 +12,7 @@ export default function Entrar() {
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
 
-  if (usuario) return <Navigate to={usuario.papel === 'TECNICO' ? '/campo' : '/'} replace />;
+  if (usuario) return <Navigate to={usuario.papel === 'TECNICO' ? '/os' : '/'} replace />;
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
@@ -20,7 +20,7 @@ export default function Entrar() {
     setEnviando(true);
     try {
       const u = await entrar(email.trim(), senha);
-      navegar(u.papel === 'TECNICO' ? '/campo' : '/', { replace: true });
+      navegar(u.papel === 'TECNICO' ? '/os' : '/', { replace: true });
     } catch (err) {
       setErro(err instanceof ErroApi ? err.message : 'Sem conexão com o servidor.');
       setSenha('');

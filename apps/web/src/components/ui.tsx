@@ -103,15 +103,12 @@ export function Carregando({ texto = 'Carregando…' }: { texto?: string }) {
 /** Erro vindo da API, com o id da requisição para o suporte localizar no log. */
 export function CaixaErro({ erro }: { erro: unknown }) {
   const e = erro instanceof ErroApi ? erro : null;
-  const detalhes = e?.detalhes as { pendencias?: string[]; conflitos?: { numero: number }[] } | { campo: string; mensagem: string }[] | undefined;
+  const detalhes = e?.detalhes as { conflitos?: { numero: number }[] } | { campo: string; mensagem: string }[] | undefined;
   return (
     <div className="rounded-xl border border-brand-300 bg-brand-50 p-4 text-sm text-ink-800">
       <div className="font-bold">{e?.message ?? 'Não foi possível carregar.'}</div>
       {Array.isArray(detalhes) && (
         <ul className="mt-2 list-inside list-disc space-y-0.5 text-xs">{detalhes.map((d) => <li key={d.campo}>{d.campo}: {d.mensagem}</li>)}</ul>
-      )}
-      {detalhes && !Array.isArray(detalhes) && detalhes.pendencias && (
-        <ul className="mt-2 space-y-1 text-xs">{detalhes.pendencias.map((p) => <li key={p}>• {p}</li>)}</ul>
       )}
       {e?.requestId && <div className="mt-2 font-mono text-[10px] text-ink-400">código para o suporte: {e.requestId}</div>}
     </div>

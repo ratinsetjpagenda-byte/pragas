@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
-import type { Endereco, PontoQR, StatusOS } from '../lib/tipos';
+import type { Endereco, StatusOS } from '../lib/tipos';
 import { data, documento } from '../lib/formato';
 import { CaixaErro, Campo, Carregando, Chip, Kpi, Modal, Secao, SeloStatus, useToast, Vazio } from '../components/ui';
 import AgendarModal from '../components/AgendarModal';
@@ -14,17 +14,15 @@ interface Ficha {
   enderecos: Endereco[];
   telefones: { id: string; numero: string; tipo: string; funcao?: string | null }[];
   contatos: { id: string; nome: string; cargo?: string | null; telefone?: string | null; email?: string | null; paraOS: boolean }[];
-  pontos: (PontoQR & { enderecoId: string; instaladoEm: string })[];
   ordens: { id: string; numero: number; dataAgendada: string; status: StatusOS; execucao: string; tipoServico: { nome: string }; tecnico: { nome: string } }[];
 }
 
-type Aba = 'cadastro' | 'enderecos' | 'pontos' | 'historico';
+type Aba = 'cadastro' | 'enderecos' | 'historico';
 
 export default function ClienteFicha() {
   const { id } = useParams();
   const [aba, setAba] = useState<Aba>('cadastro');
   const [agendar, setAgendar] = useState(false);
-  const [novoPonto, setNovoPonto] = useState(false);
   const [localizar, setLocalizar] = useState<Endereco | null>(null);
   const q = useQuery({ queryKey: ['cliente', id], queryFn: () => api<Ficha>(`/clientes/${id}`) });
 
@@ -33,7 +31,7 @@ export default function ClienteFicha() {
   const c = q.data;
   const executados = c.ordens.filter((o) => o.status === 'CONCLUIDO').length;
 
-  const abas: [Aba, string][] = [['cadastro', 'Cadastro'], ['enderecos', 'Endereços e contatos'], ['pontos', `Pontos QR (${c.pontos.length})`], ['historico', `Histórico (${c.ordens.length})`]];
+  const abas: [Aba, string][] = [['cadastro', 'Cadastro'], ['enderecos', 'Endereços e contatos'], ['historico', `Histórico (${c.ordens.length})`]];
 
   return (
     <>
@@ -84,7 +82,7 @@ export default function ClienteFicha() {
                     <div className="mt-2 flex flex-wrap items-center gap-1.5"><Chip ativo>{e.tipo}</Chip>{e.rota && <Chip>{e.rota.nome}</Chip>}{e.areaM2 && <Chip>{e.areaM2} m²</Chip>}
                       {e.lat ? <Chip>localização definida</Chip> : <span className="rounded-md bg-brand-50 px-2 py-0.5 text-[10px] font-bold text-brand-900 ring-1 ring-brand-300">sem localização</span>}
                       <button onClick={() => setLocalizar(e)} className="btn btn-gh btn-sm ml-auto">📍 {e.lat ? 'Alterar localização' : 'Definir localização'}</button></div>
-                    {!e.lat && <p className="mt-2 text-xs text-brand-900">Sem a localização, o sistema não consegue conferir se o técnico esteve neste endereço.</p>}
+                    {!e.lat && <p className="mt-2 text-xs text-brand-900">Sem a localização, o endereço não aparece no mapa.</p>}
                   </div>
                 ))}</div>
               </Secao>
@@ -95,21 +93,6 @@ export default function ClienteFicha() {
                 </div>
               </Secao>
             </>
-          )}
-
-          {aba === 'pontos' && (
-            <Secao titulo="Pontos monitorados" extra={<button onClick={() => setNovoPonto(true)} className="btn btn-pri btn-sm">+ Instalar ponto</button>}>
-              {c.pontos.length === 0 ? <Vazio icone="🏷️" texto="Nenhum ponto instalado. Pontos com QR são usados em desratização e MIP." /> : (
-                <div className="overflow-x-auto rounded-xl border border-ink-200">
-                  <table className="tb">
-                    <thead><tr><th>Código</th><th>Tipo</th><th>Local</th><th>Conteúdo da etiqueta</th><th>Instalado</th></tr></thead>
-                    <tbody>{c.pontos.map((p) => (
-                      <tr key={p.id}><td className="font-mono text-xs font-bold">{p.codigo}</td><td className="text-xs">{p.tipo}</td><td className="text-ink-600">{p.local}</td><td className="font-mono text-xs">{p.codigoQR}</td><td className="num text-xs">{data(p.instaladoEm)}</td></tr>
-                    ))}</tbody>
-                  </table>
-                </div>
-              )}
-            </Secao>
           )}
 
           {aba === 'historico' && (
@@ -133,35 +116,8 @@ export default function ClienteFicha() {
       </div>
 
       {agendar && <AgendarModal aberto inicial={{ clienteId: c.id }} aoFechar={() => setAgendar(false)} />}
-      {novoPonto && <NovoPonto clienteId={c.id} enderecos={c.enderecos} aoFechar={() => setNovoPonto(false)} />}
       {localizar && <DefinirLocalizacao clienteId={c.id} endereco={localizar} aoFechar={() => setLocalizar(null)} />}
     </>
-  );
-}
-
-function NovoPonto({ clienteId, enderecos, aoFechar }: { clienteId: string; enderecos: Endereco[]; aoFechar: () => void }) {
-  const qc = useQueryClient();
-  const toast = useToast();
-  const [f, setF] = useState({ enderecoId: enderecos[0]?.id ?? '', codigo: '', tipo: 'PPI (porta-isca externo)', local: '' });
-  const salvar = useMutation({
-    mutationFn: () => api<PontoQR>(`/clientes/${clienteId}/pontos`, { metodo: 'POST', corpo: f }),
-    onSuccess: (p) => { qc.invalidateQueries({ queryKey: ['cliente', clienteId] }); toast(`Ponto ${p.codigo} criado — etiqueta ${p.codigoQR}`); aoFechar(); },
-  });
-  return (
-    <Modal aberto aoFechar={aoFechar} grupo="Pontos monitorados" titulo="Instalar ponto" largura="max-w-md"
-      rodape={<button disabled={!f.codigo || !f.local || salvar.isPending} onClick={() => salvar.mutate()} className="btn btn-pri btn-lg w-full">Criar ponto e gerar QR</button>}>
-      <div className="space-y-4">
-        <div><label className="lbl">Endereço</label><select className="fld" value={f.enderecoId} onChange={(e) => setF({ ...f, enderecoId: e.target.value })}>{enderecos.map((e) => <option key={e.id} value={e.id}>{e.logradouro}, {e.numero}</option>)}</select></div>
-        <div className="grid grid-cols-2 gap-3">
-          <div><label className="lbl">Código</label><input className="fld" placeholder="PPI-05" value={f.codigo} onChange={(e) => setF({ ...f, codigo: e.target.value })} /></div>
-          <div><label className="lbl">Tipo</label><select className="fld" value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value })}>
-            {['PPI (porta-isca externo)', 'Estação de monitoramento', 'Armadilha luminosa', 'Armadilha adesiva', 'Feromônio'].map((t) => <option key={t}>{t}</option>)}</select></div>
-        </div>
-        <div><label className="lbl">Local</label><input className="fld" placeholder="Doca de recebimento" value={f.local} onChange={(e) => setF({ ...f, local: e.target.value })} /></div>
-        <p className="text-xs text-ink-400">O conteúdo do QR é gerado automaticamente. A impressão das etiquetas é o próximo passo (ainda não implementado).</p>
-        {salvar.error && <CaixaErro erro={salvar.error} />}
-      </div>
-    </Modal>
   );
 }
 

@@ -3,19 +3,16 @@ import { z } from 'zod';
 import { prisma } from '../../lib/prisma.js';
 import { contexto } from '../../plugins/auth.js';
 import { auditar } from '../../lib/auditoria.js';
-import { conferirPresenca } from '../../lib/geo.js';
 import { ErroNaoEncontrado, ErroRegra, ErroValidacao } from '../../lib/erros.js';
 import {
   carregarOS,
   conflitosDoTecnico,
   exigirStatus,
   exigirOrigemRatinset,
-  pendenciasParaConcluir,
   proximoNumero,
 } from './servico.js';
 
 const id = z.object({ id: z.string().min(1) });
-const coords = { lat: z.number().min(-90).max(90).optional(), lng: z.number().min(-180).max(180).optional() };
 
 const listarSchema = z.object({
   de: z.coerce.date().optional(),
@@ -61,28 +58,18 @@ function resumoBenu(benuId: number | null, dados: unknown) {
 
 /**
  * Formato ÚNICO de resposta da OS — usado pela consulta e por todas as ações.
- * Antes, as ações devolviam um formato menor: o app de campo substituía os dados
- * e quebrava ao ler pontosDoLocal/pendencias.
  */
 async function responderOS(u: UsuarioReq, osId: string) {
   const os = await carregarOS(u, osId);
-  const pontosDoLocal = os.tipoServico.exigeQR
-    ? await prisma.pontoQR.findMany({
-        where: { enderecoId: os.enderecoId, ativo: true, deletedAt: null },
-        orderBy: { codigo: 'asc' },
-      })
-    : [];
-  const pendencias = os.status === 'EM_ANDAMENTO' && os.origem === 'RATINSET' ? await pendenciasParaConcluir(os.id) : [];
   // A cópia crua do Benu fica no banco; a tela só precisa de um resumo.
   const { benuDados, ...resto } = os;
-  return { ...resto, pontosDoLocal, pendencias, benu: resumoBenu(os.benuId, benuDados) };
+  return { ...resto, benu: resumoBenu(os.benuId, benuDados) };
 }
 
 export default async function rotasOS(app: FastifyInstance) {
   app.addHook('preHandler', app.autenticar);
 
   const escritorio = app.exigirPapel('ADMIN', 'OPERADOR');
-  const campo = app.exigirPapel('ADMIN', 'TECNICO', 'RT');
 
   // ─── LISTAGEM ────────────────────────────────────────────────
   app.get('/', async (req) => {
@@ -120,7 +107,7 @@ export default async function rotasOS(app: FastifyInstance) {
           status: true, execucao: true, confirmacao: true, origem: true,
           cliente: { select: { id: true, nome: true } },
           endereco: { select: { logradouro: true, numero: true, bairro: true, lat: true, lng: true } },
-          tipoServico: { select: { id: true, nome: true, exigeQR: true } },
+          tipoServico: { select: { id: true, nome: true } },
           tecnico: { select: { id: true, nome: true } },
         },
       }),
@@ -243,131 +230,6 @@ export default async function rotasOS(app: FastifyInstance) {
     return responderOS(u, os.id);
   });
 
-  // ─── CAMPO: CHECK-IN ─────────────────────────────────────────
-  app.post('/:id/checkin', { preHandler: [campo] }, async (req) => {
-    const u = contexto(req);
-    const { id: osId } = id.parse(req.params);
-    const g = z.object(coords).parse(req.body ?? {});
-
-    const os = await carregarOS(u, osId);
-    exigirOrigemRatinset(os.origem, 'fazer o check-in');
-    exigirStatus(os.status, ['AGENDADO'], 'fazer check-in em');
-    conferirPresenca(os.endereco, g);
-
-    await prisma.ordemServico.update({
-      where: { id: os.id },
-      data: { status: 'EM_ANDAMENTO', checkinEm: new Date(), checkinLat: g.lat, checkinLng: g.lng },
-    });
-    await auditar(req, { acao: 'os.checkin', entidade: 'OrdemServico', entidadeId: os.id, depois: g });
-    return responderOS(u, os.id);
-  });
-
-  // ─── CAMPO: LEITURA DO QR DO PONTO ───────────────────────────
-  app.post('/:id/leituras', { preHandler: [campo] }, async (req, rep) => {
-    const u = contexto(req);
-    const { id: osId } = id.parse(req.params);
-    const d = z
-      .object({
-        codigoQR: z.string().min(1).max(120),
-        manual: z.boolean().default(false),
-        condicao: z.enum(['Intacta', 'Consumo parcial', 'Consumo total', 'Violada', 'Ausente', 'Substituída']),
-        acao: z.string().min(1).max(80),
-        observacao: z.string().max(500).optional(),
-        ...coords,
-      })
-      .parse(req.body);
-
-    const os = await carregarOS(u, osId);
-    exigirOrigemRatinset(os.origem, 'registrar os pontos');
-    exigirStatus(os.status, ['EM_ANDAMENTO'], 'registrar ponto em');
-
-    const ponto = await prisma.pontoQR.findFirst({
-      where: { tenantId: u.tenantId, codigoQR: d.codigoQR, ativo: true, deletedAt: null },
-    });
-    // QR de outro local é recusado: impede escanear foto da etiqueta de outro cliente.
-    if (!ponto || ponto.enderecoId !== os.enderecoId) {
-      throw ErroRegra('Este QR não pertence ao endereço desta OS.');
-    }
-
-    const distancia = conferirPresenca(os.endereco, d);
-
-    const leitura = await prisma.oSLeitura.upsert({
-      where: { ordemId_pontoId: { ordemId: os.id, pontoId: ponto.id } },
-      create: {
-        ordemId: os.id, pontoId: ponto.id, condicao: d.condicao, acao: d.acao,
-        observacao: d.observacao, lat: d.lat, lng: d.lng, distanciaM: distancia, manual: d.manual,
-      },
-      update: {
-        lidoEm: new Date(), condicao: d.condicao, acao: d.acao,
-        observacao: d.observacao, lat: d.lat, lng: d.lng, distanciaM: distancia, manual: d.manual,
-      },
-    });
-    await auditar(req, { acao: 'os.leitura_qr', entidade: 'OrdemServico', entidadeId: os.id, depois: leitura });
-    return rep.status(201).send(await responderOS(u, os.id));
-  });
-
-  // ─── CAMPO: ASSINATURA ───────────────────────────────────────
-  app.post('/:id/assinatura', { preHandler: [campo] }, async (req) => {
-    const u = contexto(req);
-    const { id: osId } = id.parse(req.params);
-    const d = z.object({
-      nome: z.string().trim().min(2).max(120),
-      documento: z.string().max(20).optional(),
-      // O traço feito no dedo, no celular do técnico. É a prova de que o
-      // cliente aceitou o serviço: sem imagem a assinatura não vale.
-      imagem: z.string().regex(/^data:image\/png;base64,[A-Za-z0-9+/=]{100,}$/, 'Assinatura inválida.').max(400_000),
-    }).parse(req.body);
-    const os = await carregarOS(u, osId);
-    exigirOrigemRatinset(os.origem, 'colher a assinatura');
-    exigirStatus(os.status, ['EM_ANDAMENTO'], 'coletar assinatura em');
-    await prisma.ordemServico.update({
-      where: { id: os.id },
-      data: { assinaturaNome: d.nome, assinaturaImagem: d.imagem, assinaturaEm: new Date() },
-    });
-    return responderOS(u, os.id);
-  });
-
-  // ─── CAMPO: CONCLUIR ─────────────────────────────────────────
-  app.post('/:id/concluir', { preHandler: [campo] }, async (req) => {
-    const u = contexto(req);
-    const { id: osId } = id.parse(req.params);
-    const d = z.object({ verificacoes: z.string().max(4000).optional() }).parse(req.body ?? {});
-
-    const os = await carregarOS(u, osId);
-    exigirOrigemRatinset(os.origem, 'concluir');
-    exigirStatus(os.status, ['EM_ANDAMENTO'], 'concluir');
-
-    const faltas = await pendenciasParaConcluir(os.id);
-    if (faltas.length) {
-      throw ErroRegra('Ainda falta concluir alguns itens antes de fechar a OS.', { pendencias: faltas });
-    }
-
-    await prisma.ordemServico.update({
-      where: { id: os.id },
-      data: { status: 'CONCLUIDO', execucao: 'EXECUTADO', checkoutEm: new Date(), verificacoes: d.verificacoes },
-    });
-
-    await auditar(req, { acao: 'os.concluir', entidade: 'OrdemServico', entidadeId: os.id });
-    req.log.info({ osId: os.id, numero: os.numero }, 'OS concluída');
-    return responderOS(u, os.id);
-  });
-
-  app.post('/:id/nao-executar', { preHandler: [campo] }, async (req) => {
-    const u = contexto(req);
-    const { id: osId } = id.parse(req.params);
-    const { motivo } = z.object({ motivo: z.string().min(3).max(300) }).parse(req.body);
-    const os = await carregarOS(u, osId);
-    exigirOrigemRatinset(os.origem, 'marcar como não executada');
-    exigirStatus(os.status, ['AGENDADO', 'EM_ANDAMENTO'], 'marcar como não executada');
-
-    await prisma.ordemServico.update({
-      where: { id: os.id },
-      data: { status: 'NAO_EXECUTADO', execucao: 'NAO_EXECUTADO', motivoNaoExecucao: motivo, checkoutEm: new Date() },
-    });
-    await auditar(req, { acao: 'os.nao_executar', entidade: 'OrdemServico', entidadeId: os.id, depois: { motivo } });
-    return responderOS(u, os.id);
-  });
-
   app.post('/:id/cancelar', { preHandler: [escritorio] }, async (req) => {
     const u = contexto(req);
     const { id: osId } = id.parse(req.params);
@@ -382,13 +244,6 @@ export default async function rotasOS(app: FastifyInstance) {
     });
     await auditar(req, { acao: 'os.cancelar', entidade: 'OrdemServico', entidadeId: os.id, depois: { motivo } });
     return responderOS(u, os.id);
-  });
-
-  app.get('/:id/pendencias', async (req) => {
-    const u = contexto(req);
-    const { id: osId } = id.parse(req.params);
-    const os = await carregarOS(u, osId);
-    return { pendencias: await pendenciasParaConcluir(os.id) };
   });
 
 }

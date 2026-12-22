@@ -12,7 +12,6 @@ Libere só as portas 22 (SSH), 80 e 443 no firewall. Banco, Redis e API não pub
 Não é detalhe: sem HTTPS o sistema **não funciona**.
 
 - O cookie de sessão é `Secure` em produção — o navegador não o guarda em HTTP, e o usuário é deslogado a cada recarga.
-- A **câmera** (leitura de QR) e a **localização** (prova de presença) só são liberadas pelo navegador em HTTPS.
 
 Caminho mais simples: **Caddy** na frente, que emite e renova o certificado sozinho.
 

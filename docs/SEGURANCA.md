@@ -27,25 +27,20 @@ Cada item marcado ✅ tem teste automatizado (`apps/api/tests`) ou foi conferido
 | **Multi-tenant:** o id da empresa vem sempre do token, nunca do que o cliente envia. Toda consulta filtra por ele. | ✅ usuário de outra empresa não vê nada |
 | Referências recebidas (cliente, endereço, técnico) são conferidas como sendo da mesma empresa antes de gravar | ✅ |
 
-## Prova de presença em campo
+## Localização dos endereços
 
 | Proteção | Verificado |
 |---|---|
-| Check-in, leitura de ponto e produto controlado só são aceitos **dentro do raio** (`GEOFENCE_METROS`, padrão 300 m) do endereço | ✅ teste e navegador: recusado a 3,5 km |
-| QR de ponto de **outro cliente** é recusado | ✅ teste |
-| Produto controlado **não é lançado sem ler o QR do lote** | ✅ teste |
-| Código **digitado** (etiqueta danificada) fica marcado na leitura | ✅ teste |
-| Coordenadas do endereço só podem ser definidas pelo **escritório** (o técnico poderia registrar a posição errada) e toda alteração é auditada | ✅ teste |
+| Coordenadas do endereço só podem ser definidas pelo **escritório** e toda alteração é auditada | ✅ teste |
 
-**Limite honesto:** GPS de celular pode ser falsificado com app de "localização simulada" em Android com modo desenvolvedor.
-O conjunto QR + GPS + horário + assinatura torna a fraude trabalhosa e deixa rastro, mas não impossível.
-Cada leitura guarda a distância e se foi digitada, então os padrões (sempre digitadas, sempre no limite do raio) podem ser consultados na auditoria e na OS.
+A prova de presença em campo (QR com GPS, assinatura) saiu junto com o app de campo
+em 22/12/2026: a execução é registrada no app do Benu.
 
 ## Borda e infraestrutura
 
 | Proteção | Verificado |
 |---|---|
-| Cabeçalhos: CSP só com scripts do próprio domínio, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` (câmera e GPS só no próprio site) | ✅ produção |
+| Cabeçalhos: CSP só com scripts do próprio domínio, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` (câmera e GPS bloqueados: o site não usa) | ✅ produção |
 | nginx não anuncia versão; `.env`, `.git` e arquivos ocultos bloqueados | ✅ 403 |
 | `X-Forwarded-For` **sobrescrito** pelo nginx e só aceito de rede interna — cliente não falsifica IP para fugir do rate limit | ✅ |
 | Banco, Redis e API **sem porta publicada** em produção | ✅ inacessíveis de fora |
@@ -63,7 +58,7 @@ Cada leitura guarda a distância e se foi digitada, então os padrões (sempre d
 | Erro interno não devolve SQL, stack ou nome de coluna — só mensagem e código para o suporte | ✅ teste |
 | Senha, token, cookie e hash **redigidos** antes de chegar ao log | ✅ zero ocorrências da senha no log de produção |
 | `x-request-id` vindo de fora só é aceito com formato de id (impede injetar linhas falsas no log) | ✅ teste |
-| Auditoria de ações sensíveis: reagendamento, cancelamento, conclusão, leitura de QR, coordenadas, equipe | ✅ |
+| Auditoria de ações sensíveis: agendamento, reagendamento, cancelamento, confirmação, coordenadas, equipe, leitura do Benu | ✅ |
 | Dinheiro em centavos e quantidades em centésimos — sem erro de arredondamento de float | |
 | Nada de negócio é apagado de verdade (soft delete) | |
 | Backup diário com checagem de dump vazio | ✅ restaurado e conferido |

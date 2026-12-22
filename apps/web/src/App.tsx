@@ -15,14 +15,12 @@ const Clientes = lazy(() => import('./pages/Clientes'));
 const ClienteFicha = lazy(() => import('./pages/ClienteFicha'));
 const Relatorios = lazy(() => import('./pages/Relatorios'));
 const Equipe = lazy(() => import('./pages/Equipe'));
-const Campo = lazy(() => import('./pages/campo/Campo'));
-const CampoOS = lazy(() => import('./pages/campo/CampoOS'));
 
 function Protegida({ papeis, children }: { papeis: Papel[]; children: ReactNode }) {
   const { usuario, carregando } = useAuth();
   if (carregando) return <Carregando texto="Verificando sessão…" />;
   if (!usuario) return <Navigate to="/entrar" replace />;
-  if (!papeis.includes(usuario.papel)) return <Navigate to={usuario.papel === 'TECNICO' ? '/campo' : '/'} replace />;
+  if (!papeis.includes(usuario.papel)) return <Navigate to={usuario.papel === 'TECNICO' ? '/os' : '/'} replace />;
   return <>{children}</>;
 }
 
@@ -35,8 +33,6 @@ export default function App() {
       <Routes>
         <Route path="/entrar" element={<Entrar />} />
 
-        <Route path="/campo" element={<Protegida papeis={['TECNICO', 'ADMIN', 'RT']}><Campo /></Protegida>} />
-        <Route path="/campo/os/:id" element={<Protegida papeis={['TECNICO', 'ADMIN', 'RT']}><CampoOS /></Protegida>} />
 
         <Route element={<Protegida papeis={ESCRITORIO}><Layout /></Protegida>}>
           <Route index element={<Painel />} />

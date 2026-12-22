@@ -12,12 +12,6 @@ Onde não havia resposta, o sistema foi para a opção mais segura. Cada uma é 
 
 | Pergunta do kit | O que o sistema faz hoje | Onde mudar |
 |---|---|---|
-| **E12** — O QR fica na estação ou no produto? | **Na estação.** Tipo de serviço com `exigeQR` exige ler todos os pontos do local. O QR de lote no frasco saiu junto com o módulo de produto. | Cadastro do tipo de serviço |
-| **E15** — Etiqueta danificada | Digitar o código é permitido, **mas o GPS continua sendo conferido** e a leitura fica marcada como digitada | `QrLeitor.tsx` |
-| **E16** — Offline em galpão/subsolo | **Não tem.** Sem sinal, o técnico não registra. | Trabalho grande — orçar à parte |
-| Sem GPS no celular | Check-in é **aceito sem distância** (`GEOFENCE_SEM_GPS=registrar`) | `.env` → `bloquear` |
-| Raio aceito | 300 m | `.env` → `GEOFENCE_METROS` |
-| **Assinatura do cliente** | Obrigatória e **desenhada no celular do técnico**; o PNG fica no banco e aparece na OS. Sem o traço a OS não fecha | `PadAssinatura.tsx` / `POST /os/:id/assinatura` |
 | **E27** — Nota fiscal | Fora do sistema, e agora fora do escopo: não há financeiro | — |
 | **E30** — Técnico vê o valor da OS? | Não se aplica: a OS não tem valor | — |
 
@@ -26,7 +20,6 @@ Onde não havia resposta, o sistema foi para a opção mais segura. Cada uma é 
 Em ordem de impacto na operação:
 
 1. **PDF da Ordem de Serviço e do certificado.** Depende de 2 ou 3 OS reais impressas (pergunta M4) para copiar o layout exigido.
-2. **Impressão das etiquetas QR** dos pontos. Os códigos já são gerados; falta a folha para imprimir.
 3. **Fotos do atendimento.** Precisa de armazenamento de arquivos (S3 ou similar).
 4. **WhatsApp e e-mail** automáticos (confirmação de agendamento, pesquisa de satisfação).
 5. **Migração do Benu.** Script de importação por CSV — depende do corte de histórico (M1) e de o "Exportar" do Benu entregar CSV (M2).
@@ -37,12 +30,10 @@ Em ordem de impacto na operação:
 
 ## 3. Antes de ir para produção
 
-- [ ] HTTPS configurado (sem ele, câmera, GPS e sessão não funcionam) — ver [DEPLOY.md](DEPLOY.md)
+- [ ] HTTPS configurado (sem ele a sessão não funciona) — ver [DEPLOY.md](DEPLOY.md)
 - [ ] Segredos gerados e `.env.production` com `chmod 600`
 - [ ] Backup agendado **e cópia para fora do servidor**
 - [ ] Restauração do backup testada uma vez
-- [ ] Localização definida em todos os endereços com pontos QR
-- [ ] Etiquetas QR impressas e coladas nos pontos
 
 ## 4. O que a virada para CRM derrubou
 
@@ -59,7 +50,8 @@ Nada disso foi apagado do histórico: está em `git log` na branch `crm` e na mi
 | Integração com o Asaas e o histórico de avisos | nada |
 | Valor, forma de pagamento e parcelas na OS | nada |
 | Contratos e Plano de Ação (removidos em 22/12/2026) | nada: nenhuma OS do Benu vinha de contrato |
-| Relatório de rastreabilidade de lotes e de presença em campo (removido em 22/12/2026) | a leitura do QR com GPS continua na OS |
+| Relatório de rastreabilidade de lotes e de presença em campo (removido em 22/12/2026) | nada |
+| App de campo: check-in com GPS, pontos QR, assinatura e fotos (removido em 22/12/2026) | check-in e conclusão vêm do app do Benu |
 
 ### Perguntas que a virada abriu
 

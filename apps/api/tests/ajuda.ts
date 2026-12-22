@@ -34,6 +34,3 @@ export async function chamar(metodo: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   return { status: r.statusCode, corpo: r.body ? r.json() : null };
 }
 
-// Endereço do Supermercado Rede Norte no seed: -7.1500, -34.8750
-export const NO_LOCAL = { lat: -7.1502, lng: -34.8748 };      // ~30 m
-export const LONGE = { lat: -7.1195, lng: -34.883 };          // Centro de JP, ~3,5 km

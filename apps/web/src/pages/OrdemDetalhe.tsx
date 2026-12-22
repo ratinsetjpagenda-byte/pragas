@@ -4,10 +4,10 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import type { OSDetalhe } from '../lib/tipos';
-import { dataHora, documento, hora } from '../lib/formato';
+import { dataHora, documento } from '../lib/formato';
 import { CaixaErro, Campo, Carregando, Chip, Modal, Secao, SeloConfirmacao, SeloStatus, useToast } from '../components/ui';
 
-type Aba = 'dados' | 'execucao' | 'aplicacao';
+type Aba = 'dados' | 'execucao';
 
 export default function OrdemDetalhe() {
   const { id } = useParams();
@@ -29,9 +29,8 @@ export default function OrdemDetalhe() {
   if (q.error || !q.data) return <CaixaErro erro={q.error} />;
   const o = q.data;
   const contato = o.cliente.contatos.find((c) => c.paraOS) ?? o.cliente.contatos[0];
-  const pontosLidos = new Set(o.leituras.map((l) => l.ponto.id));
 
-  const abas: [Aba, string][] = [['dados', 'Dados'], ['execucao', 'Execução'], ['aplicacao', 'Pontos QR']];
+  const abas: [Aba, string][] = [['dados', 'Dados'], ['execucao', 'Execução']];
   const doBenu = o.origem === 'BENU';
 
   return (
@@ -79,7 +78,7 @@ export default function OrdemDetalhe() {
                   <Campo rotulo="Cliente" valor={<Link to={`/clientes/${o.cliente.id}`} className="underline decoration-brand-500 decoration-2">{o.cliente.razaoSocial || o.cliente.nome}</Link>} />
                   <Campo rotulo="CPF / CNPJ" valor={documento(o.cliente.documento)} />
                   <Campo rotulo="Contato no local" valor={contato ? `${contato.nome}${contato.cargo ? ` (${contato.cargo})` : ''} · ${contato.telefone ?? ''}` : '—'} />
-                  <Campo rotulo="Endereço" valor={<>{o.endereco.logradouro}, {o.endereco.numero} — {o.endereco.bairro}<span className="block text-xs font-normal text-ink-400">{o.endereco.tipo}{o.endereco.lat ? ' · coordenadas cadastradas' : ' · SEM coordenadas: GPS não será conferido'}</span></>} />
+                  <Campo rotulo="Endereço" valor={<>{o.endereco.logradouro}, {o.endereco.numero} — {o.endereco.bairro}<span className="block text-xs font-normal text-ink-400">{o.endereco.tipo}</span></>} />
                 </div>
               </Secao>
               <Secao titulo="Agendamento">
@@ -99,50 +98,12 @@ export default function OrdemDetalhe() {
           {aba === 'execucao' && (
             <>
               <Secao titulo="Presença no local">
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div className="grid gap-4 sm:grid-cols-2">
                   <Campo rotulo="Check-in" valor={o.checkinEm ? dataHora(o.checkinEm) : 'Ainda não'} />
                   <Campo rotulo="Conclusão" valor={o.checkoutEm ? dataHora(o.checkoutEm) : '—'} />
-                  <Campo rotulo="Assinatura" valor={o.assinaturaNome ? `${o.assinaturaNome} às ${hora(o.assinaturaEm)}` : 'Pendente'} />
-                  {o.assinaturaImagem && (
-                    <img src={o.assinaturaImagem} alt={`Assinatura de ${o.assinaturaNome}`}
-                      className="mt-1 h-24 w-full rounded-lg border border-ink-200 bg-white object-contain" />
-                  )}
                 </div>
               </Secao>
-              {o.pendencias.length > 0 && (
-                <Secao titulo="O que falta para concluir">
-                  <ul className="space-y-1.5">{o.pendencias.map((p) => <li key={p} className="rounded-lg border border-brand-300 bg-brand-50 px-3 py-2 text-sm">• {p}</li>)}</ul>
-                </Secao>
-              )}
-              {o.verificacoes && <Secao titulo="Verificações e recomendações"><p className="rounded-xl bg-ink-50 p-4 text-sm text-ink-700">{o.verificacoes}</p></Secao>}
               {o.motivoNaoExecucao && <Secao titulo="Motivo"><p className="text-sm">{o.motivoNaoExecucao}</p></Secao>}
-            </>
-          )}
-
-          {aba === 'aplicacao' && (
-            <>
-              {o.tipoServico.exigeQR && (
-                <Secao titulo="Pontos com QR" extra={<span className="num text-xs font-bold text-ink-900">{o.leituras.length}/{o.pontosDoLocal.length} lidos</span>}>
-                  <div className="overflow-x-auto rounded-xl border border-ink-200">
-                    <table className="tb">
-                      <thead><tr><th>Ponto</th><th>Local</th><th>Leitura</th><th>Condição</th><th>Ação</th></tr></thead>
-                      <tbody>{o.pontosDoLocal.map((pt) => {
-                        const l = o.leituras.find((x) => x.ponto.id === pt.id);
-                        return (
-                          <tr key={pt.id}>
-                            <td className="font-mono text-xs font-bold">{pt.codigo}<span className="block text-[10px] font-normal text-ink-400">{pt.codigoQR}</span></td>
-                            <td className="text-ink-600">{pt.local}</td>
-                            <td className="text-xs">{l ? <span className="font-semibold">✓ {l.manual ? 'digitado' : 'escaneado'} {hora(l.lidoEm)}{l.distanciaM != null && <span className="font-normal text-ink-400"> · {l.distanciaM} m</span>}</span> : <Chip>não lido</Chip>}</td>
-                            <td>{l ? <Chip ativo={l.condicao === 'Intacta'}>{l.condicao}</Chip> : '—'}</td>
-                            <td className="text-xs text-ink-600">{l?.acao ?? '—'}</td>
-                          </tr>
-                        );
-                      })}</tbody>
-                    </table>
-                  </div>
-                  {!pontosLidos.size && o.pontosDoLocal.length === 0 && <p className="mt-2 text-xs text-ink-400">Nenhum ponto instalado neste endereço.</p>}
-                </Secao>
-              )}
             </>
           )}
 
@@ -150,9 +111,6 @@ export default function OrdemDetalhe() {
         </div>
 
         <div className="flex flex-wrap gap-2 border-t border-ink-100 bg-ink-50 p-4">
-          {!doBenu && o.status !== 'CONCLUIDO' && o.status !== 'CANCELADO' && (
-            <Link to={`/campo/os/${o.id}`} className="btn btn-dark btn-md">📱 Abrir no modo campo</Link>
-          )}
           {tem('ADMIN', 'OPERADOR') && o.status === 'AGENDADO' && o.confirmacao === 'NAO_CONFIRMADO' && (
             <button onClick={() => acao.mutate({ caminho: '/confirmacao', metodo: 'PATCH', corpo: { confirmacao: 'CONFIRMADO_MANUAL' } }, { onSuccess: () => toast('Marcado como confirmado') })} className="btn btn-gh btn-md">✓ Cliente confirmou</button>
           )}
