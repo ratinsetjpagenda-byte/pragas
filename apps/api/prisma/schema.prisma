@@ -18,15 +18,15 @@ datasource db {
 // ─────────────────────────────── TENANT E ACESSO
 
 model Tenant {
-  id                   String   @id @default(cuid())
+  id                   String    @id @default(cuid())
   nome                 String
-  slug                 String   @unique
+  slug                 String    @unique
   cnpj                 String?
-  ativo                Boolean  @default(true)
+  ativo                Boolean   @default(true)
   // Responsável Técnico da empresa. É um só, então não se escolhe por OS:
   // toda ordem nasce com ele e é ele quem assina o certificado.
   responsavelTecnicoId String?
-  criadoEm             DateTime @default(now())
+  criadoEm             DateTime  @default(now())
   // Última leitura das OS do Benu (ver modules/benu) e o que ela fez.
   benuSincronizadoEm   DateTime?
   benuResultado        Json?
@@ -37,10 +37,9 @@ model Tenant {
   tiposServico       TipoServico[]
   pragas             Praga[]
   pontos             PontoQR[]
-  contratos          Contrato[]
   ordens             OrdemServico[]
   auditoria          AuditLog[]
-  responsavelTecnico Usuario?      @relation("TenantRT", fields: [responsavelTecnicoId], references: [id], onDelete: SetNull)
+  responsavelTecnico Usuario?       @relation("TenantRT", fields: [responsavelTecnicoId], references: [id], onDelete: SetNull)
 
   @@map("tenants")
 }
@@ -75,13 +74,12 @@ model Usuario {
   atualizadoEm DateTime  @updatedAt
   deletedAt    DateTime?
 
-  tenant           Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  sessoes          Sessao[]
-  osComoTecnico    OrdemServico[] @relation("OSTecnico")
-  osComoRT         OrdemServico[] @relation("OSResponsavelTecnico")
-  contratosGeridos Contrato[]     @relation("ContratoGestor")
-  tenantsComoRT    Tenant[]       @relation("TenantRT")
-  auditoria        AuditLog[]
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sessoes       Sessao[]
+  osComoTecnico OrdemServico[] @relation("OSTecnico")
+  osComoRT      OrdemServico[] @relation("OSResponsavelTecnico")
+  tenantsComoRT Tenant[]       @relation("TenantRT")
+  auditoria     AuditLog[]
 
   @@unique([tenantId, email])
   @@unique([tenantId, benuId])
@@ -160,7 +158,6 @@ model Cliente {
   telefones Telefone[]
   contatos  Contato[]
   pontos    PontoQR[]
-  contratos Contrato[]
   ordens    OrdemServico[]
 
   @@unique([tenantId, documento])
@@ -263,9 +260,8 @@ model TipoServico {
   ativo       Boolean @default(true)
   benuId      Int? // cdTipoServico no Benu
 
-  tenant     Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  ordens     OrdemServico[]
-  itensPlano PlanoAcaoItem[]
+  tenant Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  ordens OrdemServico[]
 
   @@unique([tenantId, nome])
   @@unique([tenantId, benuId])
@@ -307,55 +303,6 @@ model PontoQR {
   @@unique([tenantId, codigoQR])
   @@index([enderecoId, ativo])
   @@map("pontos_qr")
-}
-
-// ─────────────────────────────── CONTRATOS
-
-model Contrato {
-  id          String    @id @default(cuid())
-  tenantId    String
-  numero      String
-  clienteId   String
-  gestorId    String?
-  dataVenda   DateTime
-  inicio      DateTime
-  fim         DateTime
-  renovacao   String?
-  situacao    String    @default("Ativo")
-  assinado    Boolean   @default(false)
-  docPendente Boolean   @default(false)
-  criadoEm    DateTime  @default(now())
-  atualizadoEm DateTime @updatedAt
-  deletedAt   DateTime?
-
-  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  cliente Cliente  @relation(fields: [clienteId], references: [id], onDelete: NoAction)
-  gestor  Usuario? @relation("ContratoGestor", fields: [gestorId], references: [id], onDelete: SetNull)
-
-  plano  PlanoAcaoItem[]
-  ordens OrdemServico[]
-
-  @@unique([tenantId, numero])
-  @@index([tenantId, situacao])
-  @@map("contratos")
-}
-
-// O Plano de Ação é o que gera os agendamentos recorrentes do contrato.
-model PlanoAcaoItem {
-  id            String  @id @default(cuid())
-  contratoId    String
-  tipoServicoId String
-  frequencia    String // Mensal, Bimestral, Trimestral, Semestral, Anual
-  diaDoMes      Int     @default(10)
-  enderecos     String?
-  previstas     Int     @default(0)
-  executadas    Int     @default(0)
-
-  contrato    Contrato    @relation(fields: [contratoId], references: [id], onDelete: Cascade)
-  tipoServico TipoServico @relation(fields: [tipoServicoId], references: [id], onDelete: NoAction)
-
-  @@index([contratoId])
-  @@map("plano_acao_itens")
 }
 
 // ─────────────────────────────── ORDEM DE SERVIÇO
@@ -409,7 +356,6 @@ model OrdemServico {
 
   clienteId     String
   enderecoId    String
-  contratoId    String?
   tipoServicoId String
   rotaId        String?
 
@@ -447,7 +393,6 @@ model OrdemServico {
   tenant             Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   cliente            Cliente     @relation(fields: [clienteId], references: [id], onDelete: NoAction)
   endereco           Endereco    @relation(fields: [enderecoId], references: [id], onDelete: NoAction)
-  contrato           Contrato?   @relation(fields: [contratoId], references: [id], onDelete: SetNull)
   tipoServico        TipoServico @relation(fields: [tipoServicoId], references: [id], onDelete: NoAction)
   rota               Rota?       @relation(fields: [rotaId], references: [id], onDelete: SetNull)
   tecnico            Usuario     @relation("OSTecnico", fields: [tecnicoId], references: [id], onDelete: NoAction)

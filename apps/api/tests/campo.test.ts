@@ -104,12 +104,6 @@ describe('conclusão', () => {
     expect(depois.status).toBe(409);
   });
 
-  it('a execução conta no Plano de Ação do contrato', async () => {
-    const item = await prisma.planoAcaoItem.findFirstOrThrow({
-      where: { contrato: { numero: 'CT-2024-001' }, tipoServico: { nome: 'Desratização' } },
-    });
-    expect(item.executadas).toBe(10); // seed começa com 9
-  });
 });
 
 describe('agendamento', () => {

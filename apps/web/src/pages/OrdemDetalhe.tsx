@@ -49,7 +49,6 @@ export default function OrdemDetalhe() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <SeloStatus s={o.status} />
-              {o.contrato ? <Chip ativo>{o.contrato.numero}</Chip> : <Chip>Avulso</Chip>}
               {doBenu && <Chip ativo>Benu nº {o.benu?.numero}</Chip>}
             </div>
           </div>
@@ -173,7 +172,7 @@ export default function OrdemDetalhe() {
         </>}>
         <label className="lbl">Motivo *</label>
         <textarea className="fld min-h-[90px]" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Cliente pediu remarcação, local fechado…" />
-        <p className="mt-2 text-xs text-ink-400">A OS continua no histórico com o motivo. A cobrança é cancelada.</p>
+        <p className="mt-2 text-xs text-ink-400">A OS continua no histórico com o motivo.</p>
       </Modal>
     </>
   );

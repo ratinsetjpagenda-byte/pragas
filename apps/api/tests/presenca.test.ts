@@ -47,7 +47,7 @@ describe('coordenadas do endereço', () => {
 });
 
 describe('QR escaneado × digitado', () => {
-  it('registra se a leitura foi digitada e o relatório de presença conta à parte', async () => {
+  it('registra se a leitura foi digitada', async () => {
     expect((await chamar('POST', `/os/${OS}/checkin`, TEC, PERTO_VILA)).status).toBe(200);
     const pontos = (await chamar('GET', `/os/${OS}`, TEC)).corpo.pontosDoLocal as { codigoQR: string; id: string }[];
     expect(pontos.length).toBe(2);
@@ -61,12 +61,5 @@ describe('QR escaneado × digitado', () => {
     expect(leituras.find((l) => l.ponto.id === p1.id)?.manual).toBe(false);
     expect(leituras.find((l) => l.ponto.id === p2.id)?.manual).toBe(true);
 
-    const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
-    const amanha = new Date(hoje); amanha.setDate(amanha.getDate() + 1);
-    const rel = await chamar('GET', `/relatorios/presenca?de=${hoje.toISOString()}&ate=${amanha.toISOString()}`, OPER);
-    const linha = (rel.corpo as { numero: number; leiturasDigitadas: number; leiturasQR: number }[])
-      .find((x) => x.numero === r.corpo.numero);
-    expect(linha?.leiturasQR).toBe(2);
-    expect(linha?.leiturasDigitadas).toBe(1);
   });
 });

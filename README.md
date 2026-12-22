@@ -1,6 +1,6 @@
 # Ratinset — CRM de controle de pragas
 
-Substitui o Benu. Carteira de clientes, contratos com cadência de visitas, agenda e
+Agenda da operação ao lado do Benu ERP (lê as OS de lá), carteira de clientes e
 Ordem de Serviço, com app de campo em que o técnico **comprova a ida ao cliente**
 lendo QR no local com GPS.
 
@@ -62,9 +62,8 @@ O código em `apps/api/src` e `apps/web/src` recarrega sozinho ao salvar.
 acha por nome, razão social, número do cliente, CPF/CNPJ e telefone (pelos dígitos,
 ignorando máscara). Prospecto é separado de cliente ativo.
 
-**Contratos** — vigência, gestor da conta e um **Plano de Ação** que define a cadência
-de visitas (mensal a anual) e conta previstas × executadas. O botão "Gerar agenda"
-cria as OS do mês a partir do plano.
+**Leitura do Benu** — a agenda lê as OS do Benu a cada 15 min. OS do Benu é mudada
+no Benu; aqui aparece com o selo "Benu" (ver docs/DEPLOY-RENDER.md, item 4b).
 
 **Agenda e OS** — agendamento com detecção de conflito de horário do técnico. O
 Responsável Técnico da empresa entra sozinho em toda OS e é quem assina o certificado.
@@ -72,7 +71,7 @@ Responsável Técnico da empresa entra sozinho em toda OS e é quem assina o cer
 **Prova de presença** — o coração do sistema. O QR prova *qual* ponto; o GPS prova
 *onde*. QR de outro endereço é recusado, e leitura fora do raio também. Etiqueta
 danificada pode ser digitada, mas o GPS continua sendo conferido e a leitura fica
-marcada como digitada — o relatório de presença conta as duas separadamente.
+marcada como digitada.
 
 **Conclusão travada** — a OS só fecha com check-in feito, todos os pontos do local
 lidos (quando o serviço tem pontos fixos) e assinatura do cliente desenhada na tela.

@@ -30,7 +30,7 @@ Em ordem de impacto na operação:
 3. **Fotos do atendimento.** Precisa de armazenamento de arquivos (S3 ou similar).
 4. **WhatsApp e e-mail** automáticos (confirmação de agendamento, pesquisa de satisfação).
 5. **Migração do Benu.** Script de importação por CSV — depende do corte de histórico (M1) e de o "Exportar" do Benu entregar CSV (M2).
-6. **Telas de cadastro que existem só na API:** novo contrato, editar cliente, novo endereço e contato, e tipos de serviço.
+6. **Telas de cadastro que existem só na API:** editar cliente, novo endereço e contato, e tipos de serviço.
 7. **Orçamento / proposta comercial** — lacuna identificada na validação (pergunta E5). Num CRM isso passa a ser central, não acessório.
 8. **Relatório de produtividade** (E26).
 9. **Área do cliente** (M9) e **app offline** (E16).
@@ -58,8 +58,8 @@ Nada disso foi apagado do histórico: está em `git log` na branch `crm` e na mi
 | Financeiro inteiro: parcelas, baixa manual, inadimplência, prejuízo | nada |
 | Integração com o Asaas e o histórico de avisos | nada |
 | Valor, forma de pagamento e parcelas na OS | nada |
-| Mensalidade e tipo de faturamento no contrato | o contrato guarda vigência e **cadência de visitas** |
-| Relatório de rastreabilidade de lotes | o relatório de **presença em campo** continua |
+| Contratos e Plano de Ação (removidos em 22/12/2026) | nada: nenhuma OS do Benu vinha de contrato |
+| Relatório de rastreabilidade de lotes e de presença em campo (removido em 22/12/2026) | a leitura do QR com GPS continua na OS |
 
 ### Perguntas que a virada abriu
 
@@ -69,7 +69,5 @@ Nada disso foi apagado do histórico: está em `git log` na branch `crm` e na mi
    o que a vigilância exige de fato no documento.
 2. **Onde o produto aplicado passa a ser anotado?** Se a exigência da certificação
    permanecer, isso volta — talvez como campo de texto na OS, sem baixa de estoque.
-3. **Como a empresa fatura agora?** O contrato não guarda mais valor. Se o faturamento
-   passa a ser feito fora, alguém precisa dizer quais visitas foram executadas no mês —
-   o Plano de Ação conta isso, mas não exporta.
+3. **Como a empresa fatura agora?** Pelo Benu, que continua com o financeiro.
 4. **O orçamento/proposta entra?** É a lacuna mais visível de um CRM sem módulo comercial.

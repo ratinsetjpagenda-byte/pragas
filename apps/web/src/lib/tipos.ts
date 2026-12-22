@@ -29,7 +29,6 @@ export interface OSResumo {
   endereco: { logradouro: string; numero: string; bairro: string; lat?: number | null; lng?: number | null };
   tipoServico: { id: string; nome: string; exigeQR: boolean };
   tecnico: { id: string; nome: string };
-  contrato?: { numero: string } | null;
 }
 
 export interface PontoQR { id: string; codigoQR: string; codigo: string; tipo: string; local: string }

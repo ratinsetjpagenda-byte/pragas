@@ -37,7 +37,7 @@ export default function Entrar() {
         <div className="relative max-w-md">
           <div className="mb-7 h-1.5 w-14 rounded-full bg-brand-500" />
           <h2 className="text-4xl font-extrabold leading-[1.1] tracking-tight">
-            Clientes, contratos e a prova de cada visita — <span className="text-brand-500">um sistema só.</span>
+            Clientes, agenda e a prova de cada visita — <span className="text-brand-500">um sistema só.</span>
           </h2>
           <p className="mt-5 leading-relaxed text-ink-300">
             Agendar já cria a Ordem de Serviço. O técnico comprova a ida escaneando o QR

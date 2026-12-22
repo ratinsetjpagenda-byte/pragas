@@ -140,36 +140,17 @@ async function main() {
   await ponto(C.vilaSol, 'PPI-01', 'PPI (porta-isca externo)', 'Lixeira do condomínio');
   await ponto(C.vilaSol, 'PPI-02', 'PPI (porta-isca externo)', 'Subsolo — garagem');
 
-  // ── Contratos com Plano de Ação ──
-  const ctRede = await prisma.contrato.create({
-    data: {
-      tenantId: T, numero: 'CT-2024-001', clienteId: C.redeNorte.id, gestorId: U.jandouglas, dataVenda: dia(-600), inicio: dia(-590), fim: dia(500),
-      renovacao: 'Automática (12m)', situacao: 'Ativo', assinado: true,
-      plano: { create: [
-        { tipoServicoId: S.mip.id, frequencia: 'Mensal', diaDoMes: 5, enderecos: 'Loja principal', previstas: 36, executadas: 19 },
-        { tipoServicoId: S.desratizacao.id, frequencia: 'Bimestral', diaDoMes: 12, enderecos: 'Loja principal', previstas: 18, executadas: 9 },
-      ] },
-    },
-  });
-  await prisma.contrato.create({
-    data: {
-      tenantId: T, numero: 'CT-2025-002', clienteId: C.vilaSol.id, gestorId: U.jandouglas, dataVenda: dia(-200), inicio: dia(-190), fim: dia(175),
-      renovacao: 'Em negociação', situacao: 'Ativo', assinado: true, docPendente: true,
-      plano: { create: [{ tipoServicoId: S.desratizacao.id, frequencia: 'Trimestral', diaDoMes: 8, enderecos: 'Áreas comuns', previstas: 4, executadas: 2 }] },
-    },
-  });
-
   // ── Ordens de serviço ──
   let numero = 12690;
   const os = async (d: {
     cliente: { id: string; enderecos: { id: string; rotaId: string | null }[] }; tipo: { id: string; duracaoMin: number; garantiaMes: number };
-    tecnico: string; quando: Date; status?: 'AGENDADO' | 'EM_ANDAMENTO' | 'CONCLUIDO'; contratoId?: string; confirmacao?: 'NAO_CONFIRMADO' | 'CONFIRMADO_MANUAL' | 'CONFIRMADO_EMAIL';
+    tecnico: string; quando: Date; status?: 'AGENDADO' | 'EM_ANDAMENTO' | 'CONCLUIDO'; confirmacao?: 'NAO_CONFIRMADO' | 'CONFIRMADO_MANUAL' | 'CONFIRMADO_EMAIL';
   }) => {
     const concluida = d.status === 'CONCLUIDO';
     return prisma.ordemServico.create({
       data: {
         tenantId: T, numero: ++numero, clienteId: d.cliente.id, enderecoId: d.cliente.enderecos[0]!.id, rotaId: d.cliente.enderecos[0]!.rotaId,
-        tipoServicoId: d.tipo.id, tecnicoId: U[d.tecnico]!, responsavelTecnicoId: U.alvaro, contratoId: d.contratoId,
+        tipoServicoId: d.tipo.id, tecnicoId: U[d.tecnico]!, responsavelTecnicoId: U.alvaro,
         dataAgendada: d.quando, duracaoMin: d.tipo.duracaoMin, garantiaMeses: d.tipo.garantiaMes,
         status: d.status ?? 'AGENDADO', execucao: concluida ? 'EXECUTADO' : 'PENDENTE',
         confirmacao: d.confirmacao ?? (concluida ? 'CONFIRMADO_MANUAL' : 'NAO_CONFIRMADO'),
@@ -190,13 +171,13 @@ async function main() {
   // Hoje
   await os({ cliente: C.colegio, tipo: S.dedetizacao, tecnico: 'damiao', quando: dia(0, 8), status: 'CONCLUIDO' });
   await os({ cliente: C.mare, tipo: S.baratas, tecnico: 'damiao', quando: dia(0, 15, 30), confirmacao: 'CONFIRMADO_MANUAL' });
-  await os({ cliente: C.redeNorte, tipo: S.desratizacao, tecnico: 'gilson', quando: dia(0, 11), contratoId: ctRede.id, confirmacao: 'CONFIRMADO_EMAIL' });
+  await os({ cliente: C.redeNorte, tipo: S.desratizacao, tecnico: 'gilson', quando: dia(0, 11), confirmacao: 'CONFIRMADO_EMAIL' });
   await os({ cliente: C.ana, tipo: S.dedetizacao, tecnico: 'damiao', quando: dia(0, 13, 30) });
   await os({ cliente: C.pousada, tipo: S.dedetizacao, tecnico: 'telles', quando: dia(0, 14) });
   await os({ cliente: C.vilaSol, tipo: S.desratizacao, tecnico: 'gildivan', quando: dia(0, 16), confirmacao: 'CONFIRMADO_EMAIL' });
 
   // Próximos dias
-  await os({ cliente: C.redeNorte, tipo: S.mip, tecnico: 'marcio', quando: dia(1, 8), contratoId: ctRede.id, confirmacao: 'CONFIRMADO_EMAIL' });
+  await os({ cliente: C.redeNorte, tipo: S.mip, tecnico: 'marcio', quando: dia(1, 8), confirmacao: 'CONFIRMADO_EMAIL' });
   await os({ cliente: C.padaria, tipo: S.sanitizacao, tecnico: 'telles', quando: dia(1, 10, 30) });
   await os({ cliente: C.ana, tipo: S.descupinizacao, tecnico: 'gilson', quando: dia(2, 9) });
   await os({ cliente: C.colegio, tipo: S.caixaAgua, tecnico: 'telles', quando: dia(3, 8, 30) });
@@ -206,8 +187,7 @@ async function main() {
   //
   //  Daqui para baixo tudo é aditivo. Os testes assumem coisas do bloco
   //  acima e nada aqui mexe nelas: o Rede Norte continua com 4 pontos e
-  //  uma única OS agendada (a do Gilson), o Vila do Sol com 2 pontos, e
-  //  o CT-2024-001 com 9 desratizações executadas.
+  //  uma única OS agendada (a do Gilson) e o Vila do Sol com 2 pontos.
   //
   //  O histórico ocupa a faixa de numeração ANTERIOR ao bloco acima,
   //  senão uma OS de seis meses atrás receberia número maior que a de
@@ -342,16 +322,16 @@ async function main() {
   // ── Histórico ─────────────────────────────────────────────────────
   numero = 12600; // faixa anterior à do bloco acima
 
-  const hist: { c: typeof C.mare; t: typeof S.mip; k: string; d: number; h: number; pragas: string[]; pessoa: string; nps?: number; laudo?: string; ct?: string }[] = [
-    // Supermercado Rede Norte — MIP mensal do contrato, a prova de recorrência
-    { c: C.redeNorte, t: S.mip, k: 'gilson', d: -175, h: 7, pragas: ['Ratos e camundongos', 'Baratas'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER, ct: ctRede.id },
-    { c: C.redeNorte, t: S.mip, k: 'gilson', d: -145, h: 7, pragas: ['Ratos e camundongos'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER, ct: ctRede.id },
-    { c: C.redeNorte, t: S.desratizacao, k: 'gilson', d: -130, h: 8, pragas: ['Ratos e camundongos'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER, ct: ctRede.id },
-    { c: C.redeNorte, t: S.mip, k: 'gilson', d: -115, h: 7, pragas: ['Ratos e camundongos', 'Moscas'], pessoa: 'Fábio Lins', nps: 10, laudo: LAUDO_SUPER, ct: ctRede.id },
-    { c: C.redeNorte, t: S.mip, k: 'marcio', d: -85, h: 7, pragas: ['Ratos e camundongos'], pessoa: 'Juliana Alves', laudo: LAUDO_SUPER, ct: ctRede.id },
-    { c: C.redeNorte, t: S.desratizacao, k: 'gilson', d: -70, h: 8, pragas: ['Ratos e camundongos'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER, ct: ctRede.id },
-    { c: C.redeNorte, t: S.mip, k: 'gilson', d: -55, h: 7, pragas: ['Ratos e camundongos', 'Baratas'], pessoa: 'Fábio Lins', nps: 10, laudo: LAUDO_SUPER, ct: ctRede.id },
-    { c: C.redeNorte, t: S.mip, k: 'marcio', d: -25, h: 7, pragas: ['Ratos e camundongos'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER, ct: ctRede.id },
+  const hist: { c: typeof C.mare; t: typeof S.mip; k: string; d: number; h: number; pragas: string[]; pessoa: string; nps?: number; laudo?: string}[] = [
+    // Supermercado Rede Norte — MIP mensal, a prova de recorrência
+    { c: C.redeNorte, t: S.mip, k: 'gilson', d: -175, h: 7, pragas: ['Ratos e camundongos', 'Baratas'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER },
+    { c: C.redeNorte, t: S.mip, k: 'gilson', d: -145, h: 7, pragas: ['Ratos e camundongos'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER },
+    { c: C.redeNorte, t: S.desratizacao, k: 'gilson', d: -130, h: 8, pragas: ['Ratos e camundongos'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER },
+    { c: C.redeNorte, t: S.mip, k: 'gilson', d: -115, h: 7, pragas: ['Ratos e camundongos', 'Moscas'], pessoa: 'Fábio Lins', nps: 10, laudo: LAUDO_SUPER },
+    { c: C.redeNorte, t: S.mip, k: 'marcio', d: -85, h: 7, pragas: ['Ratos e camundongos'], pessoa: 'Juliana Alves', laudo: LAUDO_SUPER },
+    { c: C.redeNorte, t: S.desratizacao, k: 'gilson', d: -70, h: 8, pragas: ['Ratos e camundongos'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER },
+    { c: C.redeNorte, t: S.mip, k: 'gilson', d: -55, h: 7, pragas: ['Ratos e camundongos', 'Baratas'], pessoa: 'Fábio Lins', nps: 10, laudo: LAUDO_SUPER },
+    { c: C.redeNorte, t: S.mip, k: 'marcio', d: -25, h: 7, pragas: ['Ratos e camundongos'], pessoa: 'Fábio Lins', laudo: LAUDO_SUPER },
 
     // Praça de Alimentação Tambiá — seis pontos, o maior local
     { c: C2.tambia, t: S.mip, k: 'marcio', d: -150, h: 22, pragas: ['Baratas', 'Ratos e camundongos', 'Moscas'], pessoa: 'Rogério Cavalcanti', laudo: LAUDO_SUPER },
@@ -369,7 +349,7 @@ async function main() {
     { c: C2.boiforte, t: S.dedetizacao, k: 'damiao', d: -110, h: 18, pragas: ['Moscas', 'Baratas'], pessoa: 'Edilson Braga', laudo: LAUDO_COZINHA },
     { c: C2.boiforte, t: S.desratizacao, k: 'damiao', d: -50, h: 18, pragas: ['Ratos e camundongos'], pessoa: 'Edilson Braga', nps: 10, laudo: LAUDO_SUPER },
 
-    // Condomínio Vila do Sol — contrato trimestral
+    // Condomínio Vila do Sol — trimestral
     { c: C.vilaSol, t: S.desratizacao, k: 'gildivan', d: -160, h: 9, pragas: ['Ratos e camundongos'], pessoa: 'Marcos Tavares', laudo: LAUDO_SUPER },
     { c: C.vilaSol, t: S.desratizacao, k: 'gildivan', d: -75, h: 9, pragas: ['Ratos e camundongos'], pessoa: 'Marcos Tavares', nps: 8, laudo: LAUDO_SUPER },
 
@@ -400,7 +380,6 @@ async function main() {
   for (const h of hist) {
     const o = await os({
       cliente: h.c, tipo: h.t, tecnico: h.k, quando: dia(h.d, h.h), status: 'CONCLUIDO',
-      contratoId: h.ct,
     });
     await concluir(o, { pragas: h.pragas, pessoa: h.pessoa, nps: h.nps, verificacoes: h.laudo });
   }
@@ -459,46 +438,6 @@ async function main() {
   await os({ cliente: C2.distribuidora, tipo: S.mip, tecnico: 'gildivan', quando: dia(6, 14) });
   await os({ cliente: C.mare, tipo: S.dedetizacao, tecnico: 'damiao', quando: dia(8, 15), confirmacao: 'CONFIRMADO_MANUAL' });
   await os({ cliente: C2.petvida, tipo: S.sanitizacao, tecnico: 'marcio', quando: dia(10, 19) });
-
-  // ── Contratos dos clientes novos ──────────────────────────────────
-  await prisma.contrato.create({
-    data: {
-      tenantId: T, numero: 'CT-2025-003', clienteId: C2.tambia.id, gestorId: U.jandouglas,
-      dataVenda: dia(-380), inicio: dia(-370), fim: dia(-5), renovacao: 'Em negociação', situacao: 'Ativo', assinado: true, docPendente: true,
-      plano: { create: [
-        { tipoServicoId: S.mip.id, frequencia: 'Mensal', diaDoMes: 20, enderecos: 'Praça de alimentação e docas', previstas: 12, executadas: 12 },
-      ] },
-    },
-  });
-  await prisma.contrato.create({
-    data: {
-      tenantId: T, numero: 'CT-2025-004', clienteId: C2.distribuidora.id, gestorId: U.jandouglas,
-      dataVenda: dia(-150), inicio: dia(-140), fim: dia(225), renovacao: 'Automática (12m)', situacao: 'Ativo', assinado: true,
-      plano: { create: [
-        { tipoServicoId: S.desratizacao.id, frequencia: 'Mensal', diaDoMes: 15, enderecos: 'Galpão e subsolo', previstas: 12, executadas: 4 },
-        { tipoServicoId: S.mip.id, frequencia: 'Trimestral', diaDoMes: 15, enderecos: 'Galpão', previstas: 4, executadas: 1 },
-      ] },
-    },
-  });
-  await prisma.contrato.create({
-    data: {
-      tenantId: T, numero: 'CT-2024-005', clienteId: C2.boiforte.id, gestorId: U.jandouglas,
-      dataVenda: dia(-500), inicio: dia(-490), fim: dia(-125), renovacao: 'Não renovar', situacao: 'Cancelado', assinado: true,
-      plano: { create: [
-        { tipoServicoId: S.dedetizacao.id, frequencia: 'Mensal', diaDoMes: 10, enderecos: 'Loja', previstas: 12, executadas: 11 },
-      ] },
-    },
-  });
-  const ctEscola = await prisma.contrato.create({
-    data: {
-      tenantId: T, numero: 'CT-2026-006', clienteId: C2.dompedro.id, gestorId: U.jandouglas,
-      dataVenda: dia(-20), inicio: dia(-10), fim: dia(355), renovacao: 'Licitação anual', situacao: 'Ativo', assinado: false, docPendente: true,
-      plano: { create: [
-        { tipoServicoId: S.dedetizacao.id, frequencia: 'Trimestral', diaDoMes: 25, enderecos: 'Prédio escolar', previstas: 4, executadas: 0 },
-        { tipoServicoId: S.caixaAgua.id, frequencia: 'Semestral', diaDoMes: 25, enderecos: 'Reservatórios', previstas: 2, executadas: 0 },
-      ] },
-    },
-  });
 
   // Segundo endereço num cliente, para a ficha mostrar que o cadastro
   // aceita mais de uma unidade no mesmo pagador.

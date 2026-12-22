@@ -125,7 +125,7 @@ export default async function rotasClientes(app: FastifyInstance) {
         include: {
           enderecos: { where: { principal: true, deletedAt: null }, take: 1, include: { rota: true } },
           telefones: { take: 1 },
-          _count: { select: { ordens: true, contratos: true } },
+          _count: { select: { ordens: true } },
         },
       }),
     ]);
@@ -143,7 +143,6 @@ export default async function rotasClientes(app: FastifyInstance) {
         telefones: true,
         contatos: true,
         pontos: { where: { deletedAt: null }, orderBy: { codigo: 'asc' } },
-        contratos: { where: { deletedAt: null }, include: { plano: { include: { tipoServico: true } } } },
         ordens: {
           where: { deletedAt: null },
           orderBy: { dataAgendada: 'desc' },

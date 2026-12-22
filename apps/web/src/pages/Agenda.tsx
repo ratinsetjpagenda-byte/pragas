@@ -35,7 +35,6 @@ ${o.endereco.logradouro}, ${o.endereco.numero} — ${o.endereco.bairro}`}
       <div className="flex items-center gap-1.5">
         <span className="num text-[11px] font-extrabold">{hora(o.dataAgendada)}</span>
         {o.confirmacao === 'NAO_CONFIRMADO' && o.status === 'AGENDADO' && <span className="text-[9px]" title="Não confirmado">⚠</span>}
-        {o.contrato && <span className="text-[9px]" title={`Contrato ${o.contrato.numero}`}>📑</span>}
         {o.tipoServico.exigeQR && <span className="text-[9px] font-bold opacity-70" title="Pontos com QR">QR</span>}
         {doBenu && <span className="ml-auto rounded bg-ink-100 px-1 text-[9px] font-bold text-ink-500" title="Vem do Benu: remarcar e cancelar é no Benu">Benu</span>}
       </div>

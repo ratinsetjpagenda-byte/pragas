@@ -15,7 +15,6 @@ interface Ficha {
   telefones: { id: string; numero: string; tipo: string; funcao?: string | null }[];
   contatos: { id: string; nome: string; cargo?: string | null; telefone?: string | null; email?: string | null; paraOS: boolean }[];
   pontos: (PontoQR & { enderecoId: string; instaladoEm: string })[];
-  contratos: { id: string; numero: string; situacao: string; inicio: string; fim: string }[];
   ordens: { id: string; numero: number; dataAgendada: string; status: StatusOS; execucao: string; tipoServico: { nome: string }; tecnico: { nome: string } }[];
 }
 
@@ -115,10 +114,9 @@ export default function ClienteFicha() {
 
           {aba === 'historico' && (
             <>
-              <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-3">
+              <div className="mb-5 grid grid-cols-2 gap-3">
                 <Kpi titulo="Atendimentos" valor={c.ordens.length} />
                 <Kpi titulo="Executados" valor={executados} />
-                <Kpi titulo="Contratos" valor={c.contratos.length} />
               </div>
               {c.ordens.length === 0 ? <Vazio icone="📄" texto="Sem atendimentos." /> : (
                 <div className="space-y-1">{c.ordens.map((o) => (

@@ -1,75 +1,20 @@
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
-import { data, dataHora, isoLocal, nomeCurto, somarDias } from '../lib/formato';
+import { data } from '../lib/formato';
 import { Cabecalho, CaixaErro, Carregando, Chip, Vazio } from '../components/ui';
 
-interface Presenca {
-  numero: number; dataAgendada: string; checkinEm: string; checkoutEm?: string | null;
-  cliente: { nome: string }; tecnico: { nome: string };
-  atrasoMin: number; emCampoMin: number | null; leiturasQR: number; leiturasDigitadas: number; maiorDistanciaM: number | null; semCoordenadas: boolean;
-}
 interface Garantia { id: string; numero: number; venceEm: string; diasRestantes: number; garantiaMeses: number; cliente: { id: string; nome: string }; tipoServico: { nome: string } }
 
 export default function Relatorios() {
-  const [aba, setAba] = useState<'presenca' | 'garantias'>('presenca');
-  const [de, setDe] = useState(isoLocal(somarDias(new Date(), -30)));
-  const [ate, setAte] = useState(isoLocal(new Date()));
-  const periodo = `de=${new Date(`${de}T00:00:00`).toISOString()}&ate=${new Date(`${ate}T23:59:59`).toISOString()}`;
-
-  const presenca = useQuery({ queryKey: ['rel', 'presenca', periodo], enabled: aba === 'presenca', queryFn: () => api<Presenca[]>(`/relatorios/presenca?${periodo}`) });
-  const garantias = useQuery({ queryKey: ['rel', 'garantias'], enabled: aba === 'garantias', queryFn: () => api<Garantia[]>('/relatorios/garantias?dias=60') });
-  const atual = aba === 'presenca' ? presenca : garantias;
+  const garantias = useQuery({ queryKey: ['rel', 'garantias'], queryFn: () => api<Garantia[]>('/relatorios/garantias?dias=60') });
 
   return (
     <>
-      <Cabecalho grupo="GESTÃO" titulo="Relatórios" />
+      <Cabecalho grupo="GESTÃO" titulo="Relatórios" sub="Garantias vencendo nos próximos 60 dias: hora de oferecer o retorno." />
       <div className="card overflow-hidden">
-        <div className="flex flex-wrap items-center gap-2 border-b border-ink-200 px-2">
-          {([['presenca', 'Presença em campo'], ['garantias', 'Garantias vencendo']] as const).map(([k, n]) => (
-            <button key={k} onClick={() => setAba(k)} className={`whitespace-nowrap border-b-[2.5px] px-4 py-3 text-sm font-bold ${aba === k ? 'border-brand-500 text-ink-900' : 'border-transparent text-ink-500'}`}>{n}</button>
-          ))}
-          {aba !== 'garantias' && (
-            <div className="ml-auto flex items-center gap-2 p-2">
-              <input type="date" className="fld !py-1.5 !text-xs" value={de} onChange={(e) => setDe(e.target.value)} aria-label="De" />
-              <span className="text-xs text-ink-400">a</span>
-              <input type="date" className="fld !py-1.5 !text-xs" value={ate} onChange={(e) => setAte(e.target.value)} aria-label="Até" />
-            </div>
-          )}
-        </div>
-
-        {atual.error && <div className="p-4"><CaixaErro erro={atual.error} /></div>}
-        {atual.isLoading ? <Carregando /> : (
-          <>
-            {aba === 'presenca' && (
-              !presenca.data?.length ? <div className="p-4"><Vazio icone="📍" texto="Nenhum check-in no período." /></div> : (
-                <>
-                  <p className="border-b border-ink-100 bg-ink-50 px-4 py-2.5 text-xs text-ink-500">Horário agendado × check-in real, e a que distância do endereço o técnico estava nas leituras de QR. É o relatório que comprova a ida.</p>
-                  <div className="overflow-x-auto">
-                    <table className="tb">
-                      <thead><tr><th>OS</th><th>Cliente</th><th>Técnico</th><th>Agendado</th><th>Check-in</th><th>Pontualidade</th><th>Em campo</th><th>Leituras QR</th><th>Digitadas</th><th>Maior distância</th></tr></thead>
-                      <tbody>{presenca.data.map((p) => (
-                        <tr key={p.numero}>
-                          <td className="font-mono text-xs">#{p.numero}</td>
-                          <td className="font-semibold">{p.cliente.nome}</td>
-                          <td className="text-xs">{nomeCurto(p.tecnico.nome)}</td>
-                          <td className="num text-xs">{dataHora(p.dataAgendada)}</td>
-                          <td className="num text-xs">{dataHora(p.checkinEm)}</td>
-                          <td>{p.atrasoMin <= 10 ? <Chip ativo>no horário</Chip> : <Chip>{p.atrasoMin} min atraso</Chip>}</td>
-                          <td className="num text-xs">{p.emCampoMin != null ? `${Math.floor(p.emCampoMin / 60)}h${String(p.emCampoMin % 60).padStart(2, '0')}` : '—'}</td>
-                          <td className="num text-center font-bold">{p.leiturasQR}</td>
-                          <td className="num text-center">{p.leiturasDigitadas > 0 ? <Chip>{p.leiturasDigitadas} digitada{p.leiturasDigitadas > 1 ? 's' : ''}</Chip> : <span className="text-ink-300">—</span>}</td>
-                          <td className="num text-xs">{p.semCoordenadas ? <span className="font-semibold text-brand-900">endereço sem localização</span> : p.maiorDistanciaM != null ? `${p.maiorDistanciaM} m` : '—'}</td>
-                        </tr>
-                      ))}</tbody>
-                    </table>
-                  </div>
-                </>
-              )
-            )}
-
-            {aba === 'garantias' && (
+        {garantias.error && <div className="p-4"><CaixaErro erro={garantias.error} /></div>}
+        {garantias.isLoading ? <Carregando /> : (
               !garantias.data?.length ? <div className="p-4"><Vazio icone="🛡️" texto="Nenhuma garantia vencendo nos próximos 60 dias." /></div> : (
                 <div className="overflow-x-auto">
                   <table className="tb">
@@ -87,8 +32,6 @@ export default function Relatorios() {
                   </table>
                 </div>
               )
-            )}
-          </>
         )}
       </div>
     </>

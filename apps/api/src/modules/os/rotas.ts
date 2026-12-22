@@ -34,7 +34,6 @@ const agendarSchema = z.object({
   enderecoId: z.string().min(1),
   tipoServicoId: z.string().min(1),
   tecnicoId: z.string().min(1),
-  contratoId: z.string().optional(),
   dataAgendada: z.coerce.date(),
   duracaoMin: z.number().int().min(15).max(720).optional(),
   confirmacao: z.enum(['NAO_CONFIRMADO', 'CONFIRMADO_MANUAL', 'CONFIRMADO_EMAIL']).default('NAO_CONFIRMADO'),
@@ -123,7 +122,6 @@ export default async function rotasOS(app: FastifyInstance) {
           endereco: { select: { logradouro: true, numero: true, bairro: true, lat: true, lng: true } },
           tipoServico: { select: { id: true, nome: true, exigeQR: true } },
           tecnico: { select: { id: true, nome: true } },
-          contrato: { select: { numero: true } },
         },
       }),
     ]);
@@ -158,14 +156,6 @@ export default async function rotasOS(app: FastifyInstance) {
     if (!tipo) throw ErroNaoEncontrado('Tipo de serviço');
     if (!tecnico) throw ErroValidacao('Técnico inválido ou inativo.');
 
-    let contrato = null;
-    if (d.contratoId) {
-      contrato = await prisma.contrato.findFirst({
-        where: { id: d.contratoId, tenantId: u.tenantId, clienteId: d.clienteId, deletedAt: null },
-      });
-      if (!contrato) throw ErroValidacao('O contrato não pertence a este cliente.');
-    }
-
     const duracao = d.duracaoMin ?? tipo.duracaoMin;
     const conflitos = await conflitosDoTecnico(u.tenantId, d.tecnicoId, d.dataAgendada, duracao);
     if (conflitos.length && !d.ignorarConflito) {
@@ -183,7 +173,6 @@ export default async function rotasOS(app: FastifyInstance) {
           tipoAgenda: d.tipoAgenda,
           clienteId: d.clienteId,
           enderecoId: d.enderecoId,
-          contratoId: d.contratoId,
           tipoServicoId: d.tipoServicoId,
           rotaId: endereco.rotaId,
           tecnicoId: d.tecnicoId,
@@ -353,18 +342,9 @@ export default async function rotasOS(app: FastifyInstance) {
       throw ErroRegra('Ainda falta concluir alguns itens antes de fechar a OS.', { pendencias: faltas });
     }
 
-    await prisma.$transaction(async (tx) => {
-      await tx.ordemServico.update({
-        where: { id: os.id },
-        data: { status: 'CONCLUIDO', execucao: 'EXECUTADO', checkoutEm: new Date(), verificacoes: d.verificacoes },
-      });
-      // Execução conta no Plano de Ação do contrato.
-      if (os.contratoId) {
-        await tx.planoAcaoItem.updateMany({
-          where: { contratoId: os.contratoId, tipoServicoId: os.tipoServicoId },
-          data: { executadas: { increment: 1 } },
-        });
-      }
+    await prisma.ordemServico.update({
+      where: { id: os.id },
+      data: { status: 'CONCLUIDO', execucao: 'EXECUTADO', checkoutEm: new Date(), verificacoes: d.verificacoes },
     });
 
     await auditar(req, { acao: 'os.concluir', entidade: 'OrdemServico', entidadeId: os.id });

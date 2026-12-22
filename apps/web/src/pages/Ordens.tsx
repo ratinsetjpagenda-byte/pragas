@@ -52,7 +52,7 @@ export default function Ordens() {
                       <td className="font-semibold text-ink-800">{o.cliente.nome}</td>
                       <td className="whitespace-nowrap text-ink-600">{o.tipoServico.nome}</td>
                       <td><span className="inline-flex items-center gap-2"><Avatar nome={o.tecnico.nome} /><span className="text-xs text-ink-600">{nomeCurto(o.tecnico.nome)}</span></span></td>
-                      <td>{o.contrato ? <Chip ativo>{o.contrato.numero}</Chip> : <Chip>Avulso</Chip>}</td>
+                      <td>{o.origem === 'BENU' ? <Chip ativo>Benu</Chip> : <Chip>Ratinset</Chip>}</td>
                       <td><SeloStatus s={o.status} /></td>
                     </tr>
                   ))}

@@ -24,9 +24,6 @@ export async function apagarTenant(prisma: PrismaClient, tenantId: string) {
       prisma.oSFoto.deleteMany({ where: daOS }),
       prisma.oSPraga.deleteMany({ where: daOS }),
       prisma.ordemServico.deleteMany({ where: { tenantId } }),
-      // Contratos
-      prisma.planoAcaoItem.deleteMany({ where: { contrato: { tenantId } } }),
-      prisma.contrato.deleteMany({ where: { tenantId } }),
       // Pontos com QR
       prisma.pontoQR.deleteMany({ where: { tenantId } }),
       // O resto (clientes, usuários, catálogos, auditoria) sai pela cascata do tenant

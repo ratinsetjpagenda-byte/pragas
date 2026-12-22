@@ -13,7 +13,7 @@ interface Membro {
 
 const PAPEIS: Record<Papel, { nome: string; desc: string }> = {
   ADMIN: { nome: 'Administrador', desc: 'Tudo, inclusive equipe e acessos.' },
-  OPERADOR: { nome: 'Operador', desc: 'Comercial, agenda e contratos.' },
+  OPERADOR: { nome: 'Operador', desc: 'Comercial e agenda.' },
   RT: { nome: 'Resp. Técnico', desc: 'Agenda, OS e catálogos técnicos.' },
   TECNICO: { nome: 'Técnico', desc: 'Só as próprias OS, pelo celular.' },
 };

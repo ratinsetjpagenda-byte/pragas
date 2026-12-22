@@ -8,7 +8,7 @@ import { Avatar, Cabecalho, CaixaErro, Carregando, Kpi, SeloConfirmacao, SeloSta
 
 interface Painel {
   atendimentosHoje: number; concluidosHoje: number; naoConfirmadasHoje: number;
-  prospectos: number; clientesAtivos: number; contratosVencendo: number;
+  prospectos: number; clientesAtivos: number;
 }
 
 export default function Painel() {
@@ -40,8 +40,7 @@ export default function Painel() {
 
   const avisos: { texto: string; para: string; acao: string }[] = [];
   if (p?.naoConfirmadasHoje) avisos.push({ texto: `${pl(p.naoConfirmadasHoje, 'atendimento', 'atendimentos')} de hoje sem confirmação do cliente`, para: '/agenda', acao: 'Ver agenda' });
-  if (p?.contratosVencendo) avisos.push({ texto: `${pl(p.contratosVencendo, 'contrato vence', 'contratos vencem')} nos próximos 60 dias`, para: '/contratos', acao: 'Renovar' });
-  if (p?.prospectos) avisos.push({ texto: `${pl(p.prospectos, 'prospecto', 'prospectos')} sem contrato fechado`, para: '/clientes', acao: 'Ver carteira' });
+  if (p?.prospectos) avisos.push({ texto: `${pl(p.prospectos, 'prospecto', 'prospectos')} ainda sem fechar`, para: '/clientes', acao: 'Ver carteira' });
 
   return (
     <>
@@ -54,7 +53,7 @@ export default function Painel() {
         <Kpi titulo="Executados" valor={p ? `${p.concluidosHoje}/${p.atendimentosHoje}` : '—'}
           rodape={p?.atendimentosHoje ? `${Math.round((p.concluidosHoje / p.atendimentosHoje) * 100)}% do dia` : undefined} />
         <Kpi titulo="Clientes ativos" valor={p?.clientesAtivos ?? '—'} rodape={p ? `${pl(p.prospectos, 'prospecto', 'prospectos')} na carteira` : undefined} />
-        <Kpi titulo="Contratos a vencer" valor={p?.contratosVencendo ?? '—'} rodape="nos próximos 60 dias" destaque />
+        <Kpi titulo="Sem confirmação" valor={p?.naoConfirmadasHoje ?? '—'} rodape="atendimentos de hoje" destaque />
       </div>
 
       {avisos.length > 0 && (

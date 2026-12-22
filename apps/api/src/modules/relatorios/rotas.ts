@@ -11,16 +11,15 @@ export default async function rotasRelatorios(app: FastifyInstance) {
    * Indicadores do painel do dia.
    *
    * Num CRM o painel responde "como está o relacionamento", não "quanto entrou":
-   * a operação do dia, quem ainda não confirmou a visita, o funil de prospectos
-   * e os contratos que precisam de renovação.
+   * a operação do dia, quem ainda não confirmou a visita
+   * e o funil de prospectos.
    */
   app.get('/painel', async (req) => {
     const u = contexto(req);
     const ini = new Date(); ini.setHours(0, 0, 0, 0);
     const fim = new Date(); fim.setHours(23, 59, 59, 999);
-    const em60Dias = new Date(Date.now() + 60 * 86_400_000);
 
-    const [doDia, naoConfirmadas, porTecnico, prospectos, clientesAtivos, contratosVencendo] =
+    const [doDia, naoConfirmadas, porTecnico, prospectos, clientesAtivos] =
       await Promise.all([
         prisma.ordemServico.groupBy({
           by: ['status'],
@@ -40,9 +39,6 @@ export default async function rotasRelatorios(app: FastifyInstance) {
         }),
         prisma.cliente.count({ where: { tenantId: u.tenantId, prospecto: true, deletedAt: null } }),
         prisma.cliente.count({ where: { tenantId: u.tenantId, prospecto: false, ativo: true, deletedAt: null } }),
-        prisma.contrato.count({
-          where: { tenantId: u.tenantId, situacao: 'Ativo', deletedAt: null, fim: { lte: em60Dias } },
-        }),
       ]);
 
     const total = doDia.reduce((s, g) => s + g._count, 0);
@@ -54,7 +50,6 @@ export default async function rotasRelatorios(app: FastifyInstance) {
       naoConfirmadasHoje: naoConfirmadas,
       prospectos,
       clientesAtivos,
-      contratosVencendo,
       porTecnico,
     };
   });
@@ -79,41 +74,5 @@ export default async function rotasRelatorios(app: FastifyInstance) {
       })
       .filter((g) => g.venceEm.getTime() <= limite)
       .sort((a, b) => a.venceEm.getTime() - b.venceEm.getTime());
-  });
-
-  /**
-   * Horário agendado × check-in real, e quão perto do endereço o técnico estava.
-   * É o relatório que mostra se a ida aconteceu de fato.
-   */
-  app.get('/presenca', async (req) => {
-    const u = contexto(req);
-    const f = z.object({ de: z.coerce.date(), ate: z.coerce.date(), tecnicoId: z.string().optional() }).parse(req.query);
-    const os = await prisma.ordemServico.findMany({
-      where: {
-        tenantId: u.tenantId, deletedAt: null, checkinEm: { not: null },
-        dataAgendada: { gte: f.de, lte: f.ate },
-        ...(f.tecnicoId ? { tecnicoId: f.tecnicoId } : {}),
-      },
-      select: {
-        numero: true, dataAgendada: true, checkinEm: true, checkoutEm: true,
-        cliente: { select: { nome: true } }, tecnico: { select: { nome: true } },
-        leituras: { select: { distanciaM: true, lidoEm: true, manual: true } },
-        endereco: { select: { lat: true } },
-      },
-      orderBy: { dataAgendada: 'desc' },
-    });
-    return os.map((o) => {
-      const distancias = o.leituras.map((l) => l.distanciaM).filter((x): x is number => x != null);
-      return {
-        ...o,
-        atrasoMin: Math.round(((o.checkinEm?.getTime() ?? 0) - o.dataAgendada.getTime()) / 60000),
-        emCampoMin: o.checkoutEm && o.checkinEm ? Math.round((o.checkoutEm.getTime() - o.checkinEm.getTime()) / 60000) : null,
-        leiturasQR: o.leituras.length,
-        // Digitadas = etiqueta danificada. Muitas num mesmo técnico merece olhar de perto.
-        leiturasDigitadas: o.leituras.filter((l) => l.manual).length,
-        maiorDistanciaM: distancias.length ? Math.max(...distancias) : null,
-        semCoordenadas: o.endereco.lat == null,
-      };
-    });
   });
 }

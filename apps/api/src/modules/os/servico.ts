@@ -7,7 +7,6 @@ type Usuario = { id: string; tenantId: string; papel: Papel };
 export const includeDetalhe = {
   cliente: { include: { contatos: true, telefones: true } },
   endereco: true,
-  contrato: { select: { id: true, numero: true } },
   tipoServico: true,
   rota: true,
   tecnico: { select: { id: true, nome: true } },

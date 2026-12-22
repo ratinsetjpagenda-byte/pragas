@@ -25,7 +25,7 @@ Cada item marcado ✅ tem teste automatizado (`apps/api/tests`) ou foi conferido
 | Técnico só enxerga as próprias OS; nas dos outros recebe **404**, não 403 (não confirma que existe) | ✅ teste |
 | Técnico não recebe valores nem parcelas — nem na consulta, nem nas respostas das ações | ✅ teste de regressão |
 | **Multi-tenant:** o id da empresa vem sempre do token, nunca do que o cliente envia. Toda consulta filtra por ele. | ✅ usuário de outra empresa não vê nada |
-| Referências recebidas (cliente, endereço, técnico, contrato) são conferidas como sendo da mesma empresa antes de gravar | ✅ |
+| Referências recebidas (cliente, endereço, técnico) são conferidas como sendo da mesma empresa antes de gravar | ✅ |
 
 ## Prova de presença em campo
 
@@ -34,12 +34,12 @@ Cada item marcado ✅ tem teste automatizado (`apps/api/tests`) ou foi conferido
 | Check-in, leitura de ponto e produto controlado só são aceitos **dentro do raio** (`GEOFENCE_METROS`, padrão 300 m) do endereço | ✅ teste e navegador: recusado a 3,5 km |
 | QR de ponto de **outro cliente** é recusado | ✅ teste |
 | Produto controlado **não é lançado sem ler o QR do lote** | ✅ teste |
-| Código **digitado** (etiqueta danificada) fica marcado e aparece à parte no relatório de presença | ✅ teste |
+| Código **digitado** (etiqueta danificada) fica marcado na leitura | ✅ teste |
 | Coordenadas do endereço só podem ser definidas pelo **escritório** (o técnico poderia registrar a posição errada) e toda alteração é auditada | ✅ teste |
 
 **Limite honesto:** GPS de celular pode ser falsificado com app de "localização simulada" em Android com modo desenvolvedor.
 O conjunto QR + GPS + horário + assinatura torna a fraude trabalhosa e deixa rastro, mas não impossível.
-O relatório de presença existe para enxergar padrões (leituras sempre digitadas, sempre no limite do raio).
+Cada leitura guarda a distância e se foi digitada, então os padrões (sempre digitadas, sempre no limite do raio) podem ser consultados na auditoria e na OS.
 
 ## Borda e infraestrutura
 

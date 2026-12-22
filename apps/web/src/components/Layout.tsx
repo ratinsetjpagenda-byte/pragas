@@ -14,7 +14,6 @@ const MENU: { grupo: string; itens: { para: string; nome: string; icone: string;
   ]},
   { grupo: 'COMERCIAL', itens: [
     { para: '/clientes', nome: 'Clientes', icone: '👥', papeis: ['ADMIN', 'OPERADOR'] },
-    { para: '/contratos', nome: 'Contratos', icone: '📑', papeis: ['ADMIN', 'OPERADOR'] },
   ]},
   { grupo: 'GESTÃO', itens: [
     { para: '/relatorios', nome: 'Relatórios', icone: '📈', papeis: ['ADMIN', 'OPERADOR', 'RT'] },

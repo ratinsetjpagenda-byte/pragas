@@ -10,7 +10,7 @@ import NovoClienteModal from '../components/NovoClienteModal';
 interface ClienteLista {
   id: string; numero: string; nome: string; razaoSocial?: string | null; documento: string; tipo: 'PF' | 'PJ';
   prospecto: boolean; ativo: boolean; enderecos: Endereco[]; telefones: { numero: string }[];
-  _count: { ordens: number; contratos: number };
+  _count: { ordens: number };
 }
 
 
