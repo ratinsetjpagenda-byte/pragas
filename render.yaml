@@ -1,0 +1,51 @@
+# ════════════════════════════════════════════════════════════════
+#  RENDER — fase de teste, plano grátis (ver docs/DEPLOY-RENDER.md)
+#
+#  Um serviço só (a API entrega também o site) + Postgres.
+#  Cada push na main faz deploy sozinho.
+#
+#  Limites do plano grátis, que valem até trocar o plan para pago:
+#   - o serviço dorme após 15 min sem uso; o primeiro acesso leva ~1 min
+#   - o banco grátis EXPIRA 30 dias depois de criado — faça o upgrade antes
+#     para não perder os dados (o upgrade mantém tudo)
+#   - sem backup do banco
+# ════════════════════════════════════════════════════════════════
+
+services:
+  - type: web
+    name: ratinset
+    runtime: docker
+    plan: free
+    region: virginia
+    branch: main
+    autoDeploy: true
+    dockerContext: .
+    dockerfilePath: ./infra/render/Dockerfile
+    healthCheckPath: /health/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Sem fuso definido o container roda em UTC e o corte do dia sai errado.
+      - key: TZ
+        value: America/Fortaleza
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ratinset-db
+          property: connectionString
+      # Gerado pelo Render na criação. Trocar desloga todo mundo.
+      - key: JWT_SECRET
+        generateValue: true
+      # Quantos proxies do Render ficam na frente da API. Conferir no primeiro
+      # acesso (passo a passo no docs/DEPLOY-RENDER.md).
+      - key: TRUST_PROXY
+        value: "1"
+      - key: LOG_LEVEL
+        value: info
+
+databases:
+  - name: ratinset-db
+    plan: free
+    region: virginia
+    databaseName: ratinset
+    user: ratinset
+    postgresMajorVersion: "16"

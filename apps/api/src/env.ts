@@ -18,9 +18,18 @@ const schema = z.object({
   JWT_ACCESS_TTL: z.string().default('15m'),
   REFRESH_TTL_DIAS: z.coerce.number().int().positive().default(30),
 
-  CORS_ORIGINS: z.string().default('http://localhost:5173'),
+  // No Render, sem configurar nada, vale o endereço público do próprio serviço.
+  CORS_ORIGINS: z.string().default(process.env.RENDER_EXTERNAL_URL ?? 'http://localhost:5173'),
   // Redes das quais aceitamos X-Forwarded-For (sintaxe do proxy-addr).
-  TRUST_PROXY: z.string().default('loopback,uniquelocal'),
+  // Um número ("1", "2") quer dizer quantos proxies confiar — é o caso do Render,
+  // onde o IP do balanceador não é fixo e não dá para listar a rede.
+  TRUST_PROXY: z
+    .string()
+    .default('loopback,uniquelocal')
+    .transform((v) => (/^\d+$/.test(v) ? Number(v) : v)),
+  // Pasta com o build do frontend. Definida, a própria API entrega o site
+  // (serviço único no Render). Vazia, quem entrega o site é o nginx.
+  WEB_DIR: z.string().optional(),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),

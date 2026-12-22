@@ -1,0 +1,15 @@
+# Usado pelo build do Render (infra/render/Dockerfile), que parte da raiz.
+**/node_modules
+**/dist
+**/.vite
+**/*.log
+**/coverage
+**/*.tsbuildinfo
+apps/api/tests
+apps/api/.benu-teste
+
+# segredos e dados locais nunca entram na imagem
+.env
+.env.*
+.data
+.git

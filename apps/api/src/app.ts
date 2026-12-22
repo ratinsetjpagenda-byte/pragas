@@ -9,6 +9,7 @@ import { logger } from './lib/logger.js';
 import seguranca from './plugins/seguranca.js';
 import auth from './plugins/auth.js';
 import erros from './plugins/erros.js';
+import site from './plugins/site.js';
 
 import rotasHealth from './modules/health/rotas.js';
 import rotasAuth from './modules/auth/rotas.js';
@@ -19,6 +20,11 @@ import rotasCatalogo from './modules/catalogo/rotas.js';
 import rotasEquipe from './modules/equipe/rotas.js';
 import rotasRelatorios from './modules/relatorios/rotas.js';
 
+// Salto 0 é quem abriu a conexão; confia nos `saltos` primeiros proxies da cadeia.
+function confiarNosProximos(saltos: number) {
+  return (_endereco: string, salto: number) => salto < saltos;
+}
+
 export async function criarApp() {
   const app = Fastify({
     loggerInstance: logger,
@@ -26,7 +32,12 @@ export async function criarApp() {
     // Atrás do nginx o IP real vem no X-Forwarded-For. Só confiamos nesse cabeçalho
     // quando ele chega de rede interna (o proxy). Confiar em qualquer origem (true)
     // permitiria a um cliente forjar o IP e escapar do rate limit.
-    trustProxy: env.TRUST_PROXY,
+    //
+    // Um número (Render) quer dizer: confiar nos N proxies mais próximos. O Fastify
+    // não aceita mais número direto, porque assim não confere quem conecta: um cliente
+    // que chegasse direto forjaria o IP. No Render ninguém chega direto, todo acesso
+    // passa pelo balanceador, e o IP dele não é fixo para entrar numa lista.
+    trustProxy: typeof env.TRUST_PROXY === 'number' ? confiarNosProximos(env.TRUST_PROXY) : env.TRUST_PROXY,
     // Aceita o id do proxy só se tiver formato de id — texto livre vindo do
     // cliente iria direto para o log (injeção de linhas falsas no log).
     genReqId: (req) => {
@@ -71,6 +82,7 @@ export async function criarApp() {
     },
     { prefix: '/api/v1' },
   );
+  await app.register(site);
 
   return app;
 }

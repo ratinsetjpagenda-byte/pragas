@@ -1,5 +1,7 @@
 # Deploy em produção
 
+> Fase de teste no Render, plano grátis: ver [DEPLOY-RENDER.md](DEPLOY-RENDER.md).
+
 ## 1. Servidor
 
 Um VPS Linux com Docker basta para a Ratinset: **2 vCPU, 4 GB de RAM, 40 GB de disco**.

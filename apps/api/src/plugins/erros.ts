@@ -2,7 +2,7 @@ import fp from 'fastify-plugin';
 import { ZodError } from 'zod';
 import { Prisma } from '@prisma/client';
 import { ErroApp } from '../lib/erros.js';
-import { ehProducao } from '../env.js';
+import { env, ehProducao } from '../env.js';
 
 /**
  * Handler único de erro.
@@ -13,6 +13,12 @@ import { ehProducao } from '../env.js';
  */
 export default fp(async (app) => {
   app.setNotFoundHandler((req, rep) => {
+    // Com o site servido pela API (WEB_DIR), uma rota de tela como /agenda abre o
+    // index.html e o React Router resolve. Só GET sem extensão: um .js que sumiu
+    // depois de um deploy continua 404, em vez de virar HTML com tipo errado.
+    if (env.WEB_DIR && req.method === 'GET' && !req.url.startsWith('/api/') && !/\.\w+(\?|$)/.test(req.url)) {
+      return rep.sendFile('index.html');
+    }
     rep.status(404).send({
       erro: { codigo: 'ROTA_NAO_ENCONTRADA', mensagem: `Rota ${req.method} ${req.url} não existe.` },
     });
