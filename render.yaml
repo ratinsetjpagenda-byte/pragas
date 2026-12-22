@@ -35,10 +35,12 @@ services:
       # Gerado pelo Render na criação. Trocar desloga todo mundo.
       - key: JWT_SECRET
         generateValue: true
-      # Quantos proxies do Render ficam na frente da API. Conferir no primeiro
-      # acesso (passo a passo no docs/DEPLOY-RENDER.md).
+      # Quantos proxies ficam na frente da API: Cloudflare + 2 do Render.
+      # Conferido em 22/12/2026 com IP falso no X-Forwarded-For (ver
+      # docs/DEPLOY-RENDER.md). Com menos, a equipe toda divide um só limite
+      # de login; com mais, dá para forjar o IP.
       - key: TRUST_PROXY
-        value: "1"
+        value: "3"
       - key: LOG_LEVEL
         value: info
 

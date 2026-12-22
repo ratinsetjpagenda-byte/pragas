@@ -66,19 +66,29 @@ administrador usa **Trocar senha** e depois cadastra a equipe em **Equipe e aces
 O `Remove-Item` no fim tira o endereço do banco do terminal. Sem ele, qualquer comando
 seguinte nesse terminal mexeria no banco de produção.
 
-## 4. Conferir o IP (uma vez, logo depois do primeiro login)
+## 4. Conferir o IP
 
-O limite de tentativas de login conta por IP. Se a API enxergar o IP do Render em vez do
-IP de quem acessa, todo mundo divide o mesmo limite: com 10 técnicos logando de manhã,
-o login trava. Para conferir:
+O limite de tentativas de login conta por IP. Se a API enxergar o IP de um proxy em vez
+do IP de quem acessa, todo mundo divide o mesmo limite: com 10 técnicos logando de manhã,
+o login trava.
 
-1. Veja o seu IP em https://meuip.com.br.
-2. Faça login no sistema.
-3. Em **ratinset > Logs**, procure `remoteAddress` na linha do login.
+Na frente da API há três proxies: a Cloudflare e dois do Render. Por isso `TRUST_PROXY=3`.
+Conferido em 22/12/2026:
 
-- Se for o seu IP: está certo, nada a fazer.
-- Se for outro IP: em **ratinset > Environment**, mude `TRUST_PROXY` de `1` para `2`,
-  salve (o Render reinicia sozinho) e confira de novo.
+| `TRUST_PROXY` | IP que a API viu |
+|---|---|
+| 1 | `10.x`, proxy interno do Render |
+| 2 | `172.6x/172.7x`, Cloudflare |
+| 3 | o IP real, mesmo com `X-Forwarded-For: 6.6.6.6, 7.7.7.7` forjado |
+
+Para conferir de novo, por exemplo depois de mudar o domínio:
+
+```bash
+curl -H "X-Forwarded-For: 6.6.6.6" "https://ENDERECO/health?teste-ip=1"
+```
+
+Em **Logs**, procure `teste-ip`. O `remoteAddress` tem que ser o seu IP
+(https://meuip.com.br), nunca `6.6.6.6` nem um `10.x` ou `172.x`.
 
 ## 5. Quando o cliente decidir pagar: domínio
 
@@ -86,6 +96,7 @@ o login trava. Para conferir:
 2. No Render: **ratinset > Settings > Custom Domains**, adicione o domínio. O Render mostra
    o registro de DNS para criar no Registro.br. O certificado HTTPS sai sozinho.
 3. Em **ratinset > Environment**, crie `CORS_ORIGINS` com o endereço novo, com `https://`.
+4. Refaça a conferência do IP (passo 4) pelo domínio novo. O caminho até a API pode mudar.
 
 ## 6. Quando o cliente decidir pagar: planos
 
